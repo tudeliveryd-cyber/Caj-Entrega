@@ -1436,7 +1436,7 @@ async function unPago(u,dia){S.pagos.delete(u+"|"+dia);if(db)await db.doc("liq/"
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{checkAutoInicio();heartbeat(true)}catch(e){}},800);const el=document.getElementById("clock");if(el&&!document.hidden){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}});
 window.addEventListener("scroll",()=>{document.body.classList.toggle("compact",window.scrollY>40)},{passive:true});
 /* aviso de versión nueva: compara con version.txt publicado junto con la app */
-const APPV="224";
+const APPV="225";
 function checkVersion(){try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=(v||"").trim();if(!v||v===APPV)return;
   if(document.getElementById("upd-banner"))return;const b=document.createElement("div");b.id="upd-banner";b.className="net-banner upd";
   b.innerHTML=`✨ Hay una versión nueva de la app. <button type="button" class="linkbtn" style="color:#fff">Actualizar ahora</button>`;
@@ -1821,10 +1821,10 @@ function startData(me){setTimeout(()=>{try{subNotas()}catch(e){}},400);
   subscribeUser(me);
   if(S.owner)egCol().where("dia",">=",addDays(today(),-WINDOW)).limit(1000).onSnapshot(snap=>{S.egastos=new Map(snap.docs.map(d=>[d.id,{...d.data(),_id:d.id}]));render()},()=>{});
   db.collection("ranking").limit(200).onSnapshot(snap=>{rank.clear();msgDia=null;metaDia=0;const hadG=chatG.length;chatG=[];for(const d of snap.docs){if(d.id==="_mensaje"){msgDia=d.data();continue}if(d.id==="_meta"){metaDia=Number(d.data().n)||0;continue}if(d.id==="_puntos"){ptsCfg=d.data();continue}if(d.id==="_clientes"){clisF=Array.isArray(d.data().list)?d.data().list:[];if(document.getElementById("cf-list"))drawClientesF();continue}if(d.id==="_chat"){chatG=(d.data().msgs||[]);continue}if(d.id==="_qrEmp"){QREMP=d.data();continue}if(d.id==="_cumples"){cumpleL=Array.isArray(d.data().list)?d.data().list:[];continue}rank.set(d.id,d.data())}if(!snap.docs.some(d=>d.id==="_puntos"))ptsCfg=null;render();{const sig=JSON.stringify(msgDia)+"|"+metaDia+"|"+JSON.stringify(cumpleL)+"|"+JSON.stringify(destacados());if(S.tab==="dia"&&sig!==window.__msgSig){window.__msgSig=sig;render(true)}}if(chatG.length!==hadG){chatNotify();render()}if(S.tab==="rank")render(true);radioCheck();cumpleAviso();destacadoAviso()},()=>{});
-  if(S.owner){let first=true;db.collection("turnos").limit(200).onSnapshot(snap=>{for(const d of snap.docs){const prev=S.people.get(d.id),nd=d.data();
+  if(S.owner){let first=true;db.collection("turnos").limit(200).onSnapshot(snap=>{const chg=(!first&&typeof snap.docChanges==="function")?new Set(snap.docChanges().map(c=>c.doc.id)):null;for(const d of snap.docs){const prev=S.people.get(d.id),nd=d.data();
     if(!first&&d.id!==S.me&&nd.cierre&&nd.cierre.dia===today()&&!(prev&&prev.cierre&&prev.cierre.em===nd.cierre.em))toast("🏁 "+(nd.nome||"Un delivery")+" cerró su día");
     if(!first&&d.id!==S.me&&nd.inicio&&nd.inicio.dia===today()&&!(prev&&prev.inicio&&prev.inicio.em===nd.inicio.em))toast("▶️ "+(nd.nome||"Un delivery")+" empezó a trabajar");
-    S.people.set(d.id,nd);subscribeUser(d.id);scheduleRank(d.id)}first=false;pctSync();render(true);try{invCheck()}catch(e){}},()=>{})}
+    S.people.set(d.id,nd);subscribeUser(d.id);if(!chg||chg.has(d.id))scheduleRank(d.id)}first=false;pctSync();render(true);try{invCheck()}catch(e){}},()=>{})}
   setSync("Cargando…");bootStage="datos";render(true);heartbeat(true);
 }
 
@@ -3437,7 +3437,7 @@ async function openMapaEquipo(){edit=null;const ids=activos().filter(u=>locOf(u)
     if(pts.length===1)m.setView(pts[0],15);else m.fitBounds(pts,{padding:[40,40]})}
   catch(e){const el=document.getElementById("mapa-eq");if(el)el.innerHTML='<div class="empty">No se pudo cargar el mapa. Usá “Abrir” para verlo en Google Maps.</div>'}}
 function heartbeat(force){try{locTick(force);if(S.mode!=="db"||!db||!S.me||document.hidden||isRealOwner)return;const p=S.people.get(S.me);if(!p||!(p.aprobado||S.owner)||p.baja)return;
-  if(!force&&Date.now()-lastHB<150000)return;lastHB=Date.now();sendW(db.doc("turnos/"+S.me).set({visto:lastHB},{merge:true})).catch(()=>{})}catch(e){}}
+  if(!force&&Date.now()-lastHB<300000)return;lastHB=Date.now();sendW(db.doc("turnos/"+S.me).set({visto:lastHB},{merge:true})).catch(()=>{})}catch(e){}}
 setInterval(()=>heartbeat(false),60000);
 setInterval(()=>{try{if(S.owner&&S.mode==="db"&&(S.tab==="dia"))render()}catch(e){}},60000);
 function vistoTxt(u){const v=(S.people.get(u)||{}).visto;if(!v)return"";const d=Date.now()-v;
