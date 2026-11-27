@@ -1346,6 +1346,19 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 .rk-dest{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:12px 14px}.rk-pod{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:8px;margin-top:8px}
 .rk-pd{display:grid;justify-items:center;gap:4px;padding:10px 6px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent);text-align:center}.rk-pd .av{width:42px;height:42px}
 .rk-pd.p1{padding-top:22px;background:color-mix(in srgb,#e8b93a 16%,transparent)}.rk-pd b{font-size:14px}.rk-pd span{font-size:20px;font-weight:800}.rk-pd i{font-style:normal;font-size:12px;color:var(--muted);font-weight:700}
+.ext-box{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:12px;margin-top:4px}.ext-list{display:grid;gap:6px}.ext-it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:14px}.ext-it small{color:var(--muted)}
+.ext-box select{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.tu-list{display:grid;gap:8px}.tu-card{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:12px 14px;display:grid;gap:8px}
+.tu-h{display:flex;justify-content:space-between;align-items:baseline}.tu-h b{font-size:16px}.tu-h span{font-size:20px;font-weight:800}.tu-h small{font-size:12px;color:var(--muted);font-weight:500}
+.tu-g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.tu-g span{display:grid;font-size:11.5px;color:var(--muted)}.tu-g b{font-size:15px;color:var(--text)}
+.pill.p-nr{background:rgba(255,107,107,.14);color:#ff8a8a}.nr-n{display:block;color:#ff8a8a;font-size:12px;font-weight:600;text-align:right}
+.nr-btn{display:flex;align-items:center;justify-content:center;gap:8px}.nr-btn .ic{width:18px;height:18px;color:#ff8a8a}
+.nr-box{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,107,107,.35);background:rgba(255,107,107,.08)}.nr-box .ic{width:20px;height:20px;color:#ff8a8a;flex:none}.nr-box span{display:grid;flex:1}.nr-box small{color:var(--muted)}
+.hist summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:14px}.hist>div{font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)}.hist small{color:var(--muted)}
+.oc-new{display:flex;align-items:center;justify-content:center;gap:8px}.oc-new .ic{width:18px;height:18px;color:#ffbe50}
+.sol.oc .oc-ent{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}.oc-h{display:grid;gap:4px;margin-top:8px;border-left:2px solid var(--line);padding-left:10px}.oc-h div{display:grid}.oc-h small{color:var(--muted);font-size:11.5px}.oc-h span{font-size:13.5px}
+.oc-act{display:grid;gap:6px;margin-top:8px}.oc-act input{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
+#layer select,#layer textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
 .dvm-list{display:grid}.dvm-it{display:flex;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left}
 .dvm-it .ic{width:22px;height:22px;color:var(--accent);flex:none}.dvm-it>span:nth-child(2){display:grid;flex:1}.dvm-it b{font-size:16px}.dvm-it small{color:var(--muted);font-size:13px}
 </style>
@@ -1394,7 +1407,7 @@ const EGT={premio:"Premios",nafta:"Nafta",publicidad:"Publicidad",telefono:"Tel�
 const G={tipo:"gasolina",val:0,obs:""};
 const ST={pagoqr:"Pago de cuenta por QR",sugerencia:"Sugerencia para la app",certificado:"Certificado de trabajo",uniforme:"Uniforme",mochila:"Mochila",casco:"Casco / equipo",otro:"Otro"};
 const SE={pendiente:{n:"Pendiente",c:"due"},proceso:{n:"En proceso",c:"transfer"},listo:{n:"Listo",c:"cash"},rechazado:{n:"Rechazado",c:"muted"}};
-const sols=new Map(),cambios=new Map();let solTipo="certificado",solPara=null;
+const sols=new Map(),cambios=new Map(),ocur=new Map(),OCINI=new Set();let solTipo="certificado",solPara=null;
 const MSGS=["Cada entrega que hacés le alegra el día a alguien. ¡Gracias por tu trabajo!", "Manejá con cuidado: tu familia te espera en casa.", "Hoy es un buen día para dar lo mejor de vos. ¡Vamos con todo!", "«Todo lo puedo en Cristo que me fortalece.» Filipenses 4:13", "Una sonrisa al entregar vale más que mil palabras.", "El esfuerzo de hoy es el logro de mañana.", "Casco puesto, celular guardado y a rodar seguro.", "«Esforzate y sé valiente.» Josué 1:9", "No hay entrega chica cuando se hace con ganas.", "Sos parte importante de Tú Delivery. ¡Gracias por estar!", "La puntualidad también es una forma de respeto. ¡Vos podés!", "Si llueve, andá más despacio. Llegar bien es lo más importante.", "«Encomienda a Jehová tu camino, y confía en él.» Salmo 37:5", "Hoy puede ser tu mejor día de la semana. ¡A buscar ese premio!", "El que madruga y trabaja con ganas, cosecha. ¡Vamos!", "Cada cliente contento recomienda a Tú Delivery. ¡Gracias a vos!", "Los grandes resultados se construyen con pequeños pasos.", "«Este es el día que hizo el Señor; alegrémonos en él.» Salmo 118:24", "Respetá los semáforos: un minuto de espera no cambia el día, un accidente sí.", "Tu trabajo honesto vale oro. ¡Seguí así!", "Empezá el día con fe y terminá con gratitud.", "Revisá frenos y luces antes de salir. Tu moto te cuida si vos la cuidás.", "La actitud con la que salís hoy hace la diferencia.", "«Mira que te mando que te esfuerces y seas valiente.» Josué 1:9", "Un buen día de trabajo empieza con una buena actitud. ¡Arriba!", "Gracias por tu responsabilidad: los clientes confían en vos.", "No te compares con nadie: superá al vos de ayer.", "Más entregas, más ganancia. ¡Hoy es día de romperla!", "«Jehová es mi pastor; nada me faltará.» Salmo 23:1", "Hoy es otra oportunidad para hacerlo mejor que ayer.", "Saludá a cada cliente con alegría: eso es Tú Delivery.", "Los mejores deliverys no esperan el pedido: están listos cuando llega.", "Trabajá con ganas hoy y mirá el ranking esta noche.", "«Fiel es el que os llama.» 1 Tesalonicenses 5:24", "Cada kilómetro cuenta. ¡Vamos que hoy se puede!", "Una entrega a tiempo es una promesa cumplida.", "Cada pedido entregado te acerca al premio de la semana. ¡A darle!", "Juntos somos más fuertes: gracias por ser parte del equipo.", "«Bienaventurado el hombre que confía en Jehová.» Jeremías 17:7", "Que hoy te vaya excelente en cada viaje. ¡Buen día!"];
 let msgDia=null,metaDia=0;
 const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
@@ -1432,7 +1445,7 @@ function loadLocal(){const all=lsAll();S.items=new Map();const from=addDays(toda
   S.pagos=new Map(Object.entries(lsGet(LSP,{})));render()}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const colFor=u=>db.collection("turnos/"+u+"/entregas");
-async function addItem(d,u,id){id=id||uid();if(S.mode==="db"&&!S.owner&&isAux(S.me)&&auxHoy(S.me)&&!d.quien)d={...d,quien:auxHoy(S.me)};if(S.mode==="db"&&!S.owner&&d.metodo==="anotado"&&d.estado!=="camino")d={...d,conf:"pend"};if(db){await colFor(u).doc(id).set(d)}else{const a=lsAll();a[id]=d;lsSet(LS,a);loadLocal()}}
+async function addItem(d,u,id){id=id||uid();if(!d.hist)d={...d,hist:[{e:d.estado==="camino"?"en camino":"registrada",em:Date.now(),por:S.me||""}]};if(S.mode==="db"&&!d.turno){try{const tt=turnoDe(u,d.dia);if(tt)d={...d,turno:tt.id,turnoN:tt.n,...(tt.extra?{extra:true}:{})}}catch(e){}}if(S.mode==="db"&&!S.owner&&isAux(S.me)&&auxHoy(S.me)&&!d.quien)d={...d,quien:auxHoy(S.me)};if(S.mode==="db"&&!S.owner&&d.metodo==="anotado"&&d.estado!=="camino")d={...d,conf:"pend"};if(db){await colFor(u).doc(id).set(d)}else{const a=lsAll();a[id]=d;lsSet(LS,a);loadLocal()}}
 /* registro de cambios: quién editó o borró una entrega ya registrada (turnos/<uid>/log) */
 const LOGF=[["valor","Valor"],["metodo","Pago"],["cliente","Cliente"],["producto","Producto"],["dia","Día"],["cant","Cantidad"],["obs","Detalle"]];
 function logFmt(f,v){if(v==null||v==="")return"—";if(f==="valor"||f==="producto")return gs(v);if(f==="metodo")return(M[v]&&M[v].n)||v;if(f==="dia")return ddmm(v);return String(v)}
@@ -1441,17 +1454,20 @@ function writeLog(it,acc,cambios,motivo){if(!db||S.mode!=="db"||!it||isCamino(it
 async function patchItem(key,p){const it=S.items.get(key);if(!it)return;if(!isCamino(it)){const lv=(f,v)=>["valor","producto","cant"].includes(f)?String(Number(v||0)||(f==="cant"?1:0)):String(v??"").trim();const ch=LOGF.filter(([f])=>f in p&&lv(f,p[f])!==lv(f,it[f])).map(([f])=>({f,a:it[f]??"",b:p[f]??""}));if(ch.length)writeLog(it,"editó",ch)}if(S.mode==="db"&&!S.owner&&isAux(S.me)&&auxHoy(S.me)&&p.estado==="ok"&&!it.quien)p={...p,quien:auxHoy(S.me)};if(S.mode==="db"&&!S.owner&&p.metodo==="anotado"&&!p.conf)p={...p,conf:"pend"};if(db){await colFor(it._u).doc(it._id).update(p)}else{const a=lsAll();if(a[it._id]){Object.assign(a[it._id],p);lsSet(LS,a);loadLocal()}}}
 async function delItem(key,motivo){const it=S.items.get(key);if(!it)return;
   /* una entrega registrada no se borra: queda ANULADA con el motivo (sale de todas las cuentas, pero queda el registro). Un pedido en camino sí se borra. */
-  if(db&&S.mode==="db"&&!isCamino(it)){const m=String(motivo||"").trim()||"Sin motivo";const a={anulada:true,anulMotivo:m,anulPor:S.me,anulPorNome:personName(S.me)||"",anulEm:Date.now()};
+  if(db&&S.mode==="db"&&!isCamino(it)){const m=String(motivo||"").trim()||"Sin motivo";const a={anulada:true,anulMotivo:m,anulPor:S.me,anulPorNome:personName(S.me)||"",anulEm:Date.now(),hist:[...(it.hist||[]),{e:"cancelada",em:Date.now(),por:S.me||"",m}]};
     writeLog({...it},"anuló",null,m);S.items.delete(key);S.anul.set(key,{...it,...a});render(true);await colFor(it._u).doc(it._id).update(a);return}
   writeLog(it,"borró");if(db){await colFor(it._u).doc(it._id).delete()}else{const a=lsAll();delete a[it._id];lsSet(LS,a);loadLocal()}}
 function anulBlock(){const l=[...S.anul.entries()].filter(([,d])=>d.dia===S.dia&&(S.owner?(S.filter==="all"||d._u===S.filter):d._u===S.me)).sort((a,b)=>(b[1].anulEm||0)-(a[1].anulEm||0));if(!l.length)return"";
   return `<details class="anul-sec"><summary>${plural(l.length,"entrega anulada")} ›</summary>${l.map(([k,d])=>`<div class="anul-it"><div class="anul-h"><b>${esc(d.cliente||"Sin cliente")} <small>${entCode(d._id)}</small></b><s class="num">${gs(d.valor)}</s></div>
     <small>${S.filter==="all"&&S.owner?esc((personName(d._u)||"").split(" ")[0])+" · ":""}${esc((M[d.metodo]&&M[d.metodo].n)||d.metodo||"")} · anulada ${d.anulEm?ddmm(keyOf(new Date(d.anulEm)))+" "+hhmm(d.anulEm):""}${d.anulPorNome?" por "+esc(d.anulPorNome.split(" ")[0]):""}</small>
     <small>Motivo: <b>${esc(d.anulMotivo||"—")}</b></small>${S.owner&&S.mode==="db"?`<button type="button" class="linkbtn small-link" data-restaurar="${esc(k)}">Restaurar</button>`:""}</div>`).join("")}</details>`}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-nrundo]");if(!t||!S.owner)return;const k=t.dataset.nrundo,it=S.items.get(k);if(!it)return;
+  if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo para confirmar";return}
+  closeSheet();try{await patchItem(k,{nr:false,hist:[...(it.hist||[]),{e:"concluida (corregido)",em:Date.now(),por:S.me||""}]});toast("Vuelve a contar como entrega concluida")}catch(err){toast("No se guardó.")}});
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-restaurar]");if(!t||!S.owner)return;
   if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo para restaurar";return}
   try{await restaurarItem(t.dataset.restaurar);toast("Entrega restaurada · vuelve a contar")}catch(err){toast("No se restauró.")}});
-async function restaurarItem(key){const it=S.anul.get(key);if(!it||!db)return;const p={anulada:false,restauradaEm:Date.now(),restauradaPor:S.me};
+async function restaurarItem(key){const it=S.anul.get(key);if(!it||!db)return;const p={anulada:false,restauradaEm:Date.now(),restauradaPor:S.me,hist:[...(it.hist||[]),{e:"restaurada",em:Date.now(),por:S.me||""}]};
   S.anul.delete(key);S.items.set(key,{...it,...p});writeLog({...it},"restauró");render(true);await colFor(it._u).doc(it._id).update(p)}
 const gasCol=u=>db.collection("turnos/"+u+"/gastos");
 const privCol=u=>db.collection("turnos/"+u+"/privado");
@@ -1517,6 +1533,9 @@ function subscribeUser(u){
   db.collection("turnos/"+u+"/pendientes").where("abierto","==",true).limit(300).onSnapshot(snap=>{
     for(const k of[...pends.keys()])if(k.startsWith(u+"|"))pends.delete(k);
     for(const d of snap.docs)pends.set(u+"|"+d.id,{...d.data(),_u:u,_id:d.id});render()},()=>{});
+  db.collection("turnos/"+u+"/ocur").where("em",">=",Date.now()-90*864e5).limit(300).onSnapshot(snap=>{const prev=new Set([...ocur.keys()].filter(k=>k.startsWith(u+"|")));
+    for(const k of prev)ocur.delete(k);for(const d of snap.docs)ocur.set(u+"|"+d.id,{...d.data(),_u:u,_id:d.id});
+    if(S.owner&&OCINI.has(u)){for(const d of snap.docs)if(!prev.has(u+"|"+d.id)&&d.data().por!==S.me)toast("Nueva ocurrencia de "+((personName(u)||"").split(" ")[0]||"un delivery")+": "+(d.data().tipoN||""))}OCINI.add(u);render()},()=>{});
   db.collection("turnos/"+u+"/cambios").limit(200).onSnapshot(snap=>{
     for(const k of[...cambios.keys()])if(k.startsWith(u+"|"))cambios.delete(k);
     for(const d of snap.docs)cambios.set(u+"|"+d.id,{...d.data(),_u:u,_id:d.id});render()},()=>{});
@@ -1618,7 +1637,7 @@ async function setBaja(u,b){const cur=S.people.get(u)||{};const patch={baja:!!b,
 async function syncRank(u){
   if(isBaja(u))return;
   const from=addDays(today(),-65);const dias={};
-  for(const[,d]of S.items)if(d._u===u&&d.dia>=from&&!isCamino(d)&&!d.diario)dias[d.dia]=(dias[d.dia]||0)+(d.cant||1);
+  for(const[,d]of S.items)if(d._u===u&&d.dia>=from&&!isCamino(d)&&!d.diario&&!d.nr)dias[d.dia]=(dias[d.dia]||0)+(d.cant||1);
   const nome=(S.people.get(u)&&S.people.get(u).nome)||"";const cur=rank.get(u);
   const lv=livePts(u),wf=addDays(today(),-WINDOW);const pd={};for(const[k,v]of Object.entries((cur&&cur.pd)||{}))if(k<wf)pd[k]=v;Object.assign(pd,lv.pd);
   const cier=[...new Set([...((cur&&cur.cier)||[]),...lv.cier])].sort().slice(-500);
@@ -1886,10 +1905,10 @@ const groupName=k=>k.startsWith("n:")?k.slice(2):personName(k);
 const pctOf=u=>{if(!S.owner){const pp=S.people.get(u);if(pp&&pp.pct!=null&&pp.pct!=="")return Number(pp.pct)}const p=S.cfg.por;return p&&Object.prototype.hasOwnProperty.call(p,u)&&p[u]!=null&&p[u]!==""?Number(p[u]):S.cfg.pct};
 const sinComU=u=>pctOf(u)===0;
 function stats(list){
-  const s={n:0,total:0,efectivo:0,transferencia:0,anotado:0,pagado:0,fijo:0,fijoEmp:0,fijoDesc:0,ne:0,nt:0,na:0,np:0,nf:0,com:0,anotCom:0,anotPend:0,anotNo:0,nPend:0,pcts:new Set()};
+  const s={n:0,nr:0,total:0,efectivo:0,transferencia:0,anotado:0,pagado:0,fijo:0,fijoEmp:0,fijoDesc:0,ne:0,nt:0,na:0,np:0,nf:0,com:0,anotCom:0,anotPend:0,anotNo:0,nPend:0,pcts:new Set()};
   for(const[,d]of list){s.total+=d.valor;
     if(d.metodo==="fijo"){s.fijo+=d.valor;if(d.via==="empresa"){s.fijoEmp+=d.valor;if(d.desc&&!(isRealOwner&&d._u===S.me))s.fijoDesc+=d.valor}if(!d.diario){const c=d.cant||1;s.nf+=c;s.n+=c}continue}
-    const cq=d.cant||1;s.n+=cq;s[d.metodo]+=d.valor;s[{efectivo:"ne",transferencia:"nt",anotado:"na",pagado:"np"}[d.metodo]||"na"]+=cq;
+    const cq=d.cant||1;s[d.metodo]+=d.valor;if(d.nr)s.nr+=cq;else{s.n+=cq;s[{efectivo:"ne",transferencia:"nt",anotado:"na",pagado:"np"}[d.metodo]||"na"]+=cq}
     const p=pctOf(d._u);s.pcts.add(p);s.com+=d.valor*p/100;if(d.metodo==="anotado"){if(d.conf==="pend"){s.anotPend+=d.valor;s.nPend++}else if(d.conf==="no")s.anotNo+=d.valor;else if(p)s.anotCom+=d.valor}}
   s.com=Math.round(s.com);s.fica=s.total-s.com;s.anotOk=s.anotado-s.anotPend-s.anotNo;s.enEmp=s.anotOk;s.saldo=s.com-s.anotCom;s.sinCom=s.pcts.size>0&&[...s.pcts].every(p=>p===0);
   s.pct=s.pcts.size===1?[...s.pcts][0]:(s.pcts.size?null:pctOf(S.filter==="all"?S.me:S.filter));return s}
@@ -2740,7 +2759,7 @@ function paint(){
   {const f=document.getElementById("fab");if(f)f.hidden=(S.mode==="db"&&showEmp())||S.tab==="chat"||(S.tab==="dia"&&dvSimple()&&!dvFueraDeVista())}
   updChatBadge();
   document.getElementById("badge").hidden=true;
-  {const b=document.getElementById("sol-badge");const n=S.owner?[...sols.values()].filter(x=>x.estado==="pendiente"&&!isBaja(x._u)).length+[...cambios.values()].filter(x=>x.estado==="pendiente"&&!isBaja(x._u)).length:0;b.hidden=!n;b.textContent=n}
+  {const b=document.getElementById("sol-badge");const n=S.owner?[...ocur.values()].filter(x=>x.estado!=="resuelta"&&!isBaja(x._u)).length+[...sols.values()].filter(x=>x.estado==="pendiente"&&!isBaja(x._u)).length+[...cambios.values()].filter(x=>x.estado==="pendiente"&&!isBaja(x._u)).length:0;b.hidden=!n;b.textContent=n}
   document.querySelectorAll("nav.tabs button").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab===S.tab));
   const key=[S.tab,S.dia,S.filter,S.people.size,S.mode,S.cfg.pct].join("|");
   if(S.tab==="dia"){
@@ -3043,7 +3062,7 @@ function viewSummary(list){
 function viewSummaryFull(list,s,gr,single,canPct){
   return `
     <div class="sum-head"><div><div class="lbl">${showEmp()?"Total de la empresa":"Total cobrado"}</div><div class="big num">${gs(s.total)}</div></div>
-      <div class="count"><div class="lbl">${showEmp()?"Entregas que salieron":"Entregas"}</div><div class="big num">${s.n}</div></div></div><!--dvcut-->
+      <div class="count"><div class="lbl">${showEmp()?"Entregas que salieron":"Entregas"}</div><div class="big num">${s.n}</div>${s.nr?`<small class="nr-n">+ ${plural(s.nr,"no realizada")}</small>`:""}</div></div><!--dvcut-->
     ${netoStrip(s)}
     <div class="split">
       <div><div class="k c-cash"><span class="dot d-cash"></span>Efectivo</div>${showEmp()?'<div class="hold">con los deliverys</div>':""}<div class="v num">${gs(s.efectivo)}</div><div class="n">${plural(s.ne,"entrega")}</div></div>
@@ -3064,7 +3083,7 @@ function rowHtml(key,d,showDate){const t=d.criadoEm?new Date(d.criadoEm):null;co
   const sub=[showWho&&("Delivery: "+esc(groupName(groupKey(d)))),d.metodo==="anotado"&&d.conf==="pend"?`<span class="conf-b pend">${icSvg("hourglass")} por confirmar</span>`:"",d.metodo==="anotado"&&d.conf==="no"?`<span class="conf-b no">no llegó a la empresa</span>`:"",d.metodo==="anotado"&&d.conf==="ok"?`<span class="conf-b ok">${icSvg("checkc")} recibido</span>`:"",d.quien&&S.owner?`<span class="quien">${icSvg("users")} ${esc(d.quien)}</span>`:"",d.pagoTipo==="prod"?"producto ya pagado":d.metodo==="pagado"?"✅ pedido pago":d.producto&&("Prod. "+gs(d.producto)+" · cobrado "+gs(d.producto+d.valor)),d.obs&&esc(d.obs)].filter(Boolean).join(" · ");
   return `<button class="row" data-edit="${esc(key)}"><span class="time num">${showDate?ddmm(d.dia):(t?pad(t.getHours())+":"+pad(t.getMinutes()):"")}</span>
     <span class="who"><b>${esc(d.cliente)||"Sin cliente"}</b>${sub?`<small>${sub}</small>`:""}</span>
-    <span class="amt"><b class="num">${d.metodo==="fijo"&&!d.diario?((d.cant||1)>1?"× "+d.cant:"—"):gs(d.valor)}</b>${d.metodo!=="fijo"&&(d.cant||1)>1?`<span class="pill p-fijo">× ${d.cant} entregas</span>`:""}<span class="pill p-${M[d.metodo].c}">${d.diario?"Diario":M[d.metodo].n}</span>${pends.has(d._u+"|"+d._id)?`<span class="pill p-due">⏳ Por cobrar</span>`:""}${pcb?`<span class="pill p-due">${pcb.tipo==="borrar"?"Pide borrar":"Cambio pedido"}</span>`:""}</span></button>`}
+    <span class="amt"><b class="num">${d.metodo==="fijo"&&!d.diario?((d.cant||1)>1?"× "+d.cant:"—"):gs(d.valor)}</b>${d.metodo!=="fijo"&&(d.cant||1)>1?`<span class="pill p-fijo">× ${d.cant} entregas</span>`:""}<span class="pill p-${M[d.metodo].c}">${d.diario?"Diario":M[d.metodo].n}</span>${d.nr?`<span class="pill p-nr">No realizada</span>`:""}${pends.has(d._u+"|"+d._id)?`<span class="pill p-due">⏳ Por cobrar</span>`:""}${pcb?`<span class="pill p-due">${pcb.tipo==="borrar"?"Pide borrar":"Cambio pedido"}</span>`:""}</span></button>`}
 /* ubicación: link que mandó el cliente, o búsqueda en Google Maps por nombre del comercio */
 const CIUDAD="Santa Rita, Paraguay";
 function linkIn(t){const m=String(t||"").match(/https?:\/\/\S+/);return m?m[0]:""}
@@ -3353,6 +3372,11 @@ const DIAS=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 const DEF_TF=[{id:"t1",n:"☀️ 1º Turno",a:"07:00",b:"18:00"},{id:"t2",n:"🌙 2º Turno",a:"11:00",b:"23:00"},{id:"t3",n:"🔀 3º Turno",a:"11:00",b:"14:00",a2:"18:30",b2:"23:00"},{id:"t4",n:"🕘 4º Turno",a:"09:00",b:"23:00"}];
 var TF=DEF_TF.map(x=>({...x}));
 const tfById=id=>TF.find(x=>x.id===id);
+/* turno asignado a un delivery en un día: el extra de ese día, o el de su horario semanal (no se adivina por la hora de la entrega) */
+const tfNom=n=>String(n||"").replace(/^[^\wÁÉÍÓÚáéíóúÑñ0-9]+\s*/,"").trim();
+function turnoDe(u,dia){const P=S.people.get(u)||{};const ex=(P.extras||{})[dia];if(ex)return{id:ex.id||"p",n:ex.n||"Extra",extra:true};
+  const h=P.horario;if(!h||!h.sem)return null;const v=h.sem[fromKey(dia).getDay()];if(!v||v==="libre")return null;
+  return{id:v,n:v==="p"?"Horario propio":tfNom((tfById(v)||{}).n)||"Turno",extra:false}}
 function horFromRefs(refs){const ts=refs.map(tfById).filter(x=>x&&x.a&&x.b).sort((x,y)=>toMin(x.a)-toMin(y.a)).slice(0,2);return{t1:ts[0]?[ts[0].a,ts[0].b]:null,t2:ts[1]?[ts[1].a,ts[1].b]:null}}
 /* semana: sem[dow] = id de turno fijo | "p" (horario propio) | "libre"; res[dow] = horarios ya calculados (para el delivery) */
 const ORD=[1,2,3,4,5,6,0];
@@ -3365,6 +3389,22 @@ function resolveSem(sem,p){const res={};for(const d of ORD){const v=sem[d];if(!v
 function semLabel(h){const g=new Map();for(const d of ORD){const v=h.sem[d];if(!v)continue;const n=v==="libre"?"Libre":v==="p"?(h.p?rgTxt(pRanges(h.p)):"Propio"):((tfById(v)||{}).n||"Turno");if(!g.has(n))g.set(n,[]);g.get(n).push(DIAS[d])}
   return[...g.entries()].map(([n,ds])=>n+": "+(ds.length===7?"todos los días":ds.join(" "))).join(" · ")}
 let HS=null;
+function extrasHtml(u){const ex=(S.people.get(u)||{}).extras||{};const ks=Object.keys(ex).filter(k=>k>=addDays(today(),-7)).sort();
+  return `<div class="ext-box"><div class="lbl">Extra de un día (fin de semana, refuerzo…)</div>
+    <p class="hint" style="margin:0">Vale solo para ese día y no cambia el horario de la semana. Las entregas de ese día cuentan en el turno extra.</p>
+    ${ks.length?`<div class="ext-list">${ks.map(k=>`<div class="ext-it"><span><b>${["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"][fromKey(k).getDay()]} ${ddmm(k)}</b> · ${esc(ex[k].n||"Extra")} <small>${esc((ex[k].r||[]).map(x=>String(x).replace("|","–")).join(" y "))}</small></span><button type="button" class="linkbtn small-link" data-extdel="${esc(u)}|${k}">Quitar</button></div>`).join("")}</div>`:""}
+    <div class="hor-grid"><label>Día<input type="date" id="ex-d" value="${today()}" min="${addDays(today(),-7)}"></label><label>Turno<select id="ex-t">${TF.filter(x=>x.a&&x.b).map(x=>`<option value="${x.id}">${esc(tfNom(x.n))} (${tfTxt(x)})</option>`).join("")}<option value="p">Otro horario…</option></select></label></div>
+    <div class="hor-grid" id="ex-p" hidden><label>Entrada<input type="time" id="ex-a" value="18:00"></label><label>Salida<input type="time" id="ex-b" value="23:00"></label></div>
+    <button type="button" class="ghost" data-extadd="${esc(u)}">${icSvg("plus")} Agregar extra</button></div>`}
+document.addEventListener("change",e=>{if(e.target&&e.target.id==="ex-t"){const b=document.getElementById("ex-p");if(b)b.hidden=e.target.value!=="p"}});
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-extadd],[data-extdel]");if(!t||!S.owner)return;
+  const keepHS=()=>{const pa=document.getElementById("hp-a");if(pa&&HS)HS.p=["hp-a","hp-b","hp-c","hp-d"].map(id=>document.getElementById(id).value)};
+  if(t.dataset.extadd){const u=t.dataset.extadd;const d=(document.getElementById("ex-d")||{}).value;const v=(document.getElementById("ex-t")||{}).value;if(!d){toast("Elegí el día");return}
+    let r,n;if(v==="p"){const a=document.getElementById("ex-a").value,b=document.getElementById("ex-b").value;if(!a||!b){toast("Poné entrada y salida");return}r=[a+"|"+b];n="Extra "+a+"–"+b}else{const x=tfById(v);if(!x)return;r=tfRanges(x).map(q=>q.join("|"));n="Extra · "+tfNom(x.n)}
+    const cur=S.people.get(u)||{};const ex={...(cur.extras||{}),[d]:{id:v,n,r,por:S.me,em:Date.now()}};S.people.set(u,{...cur,extras:ex});keepHS();drawHor();
+    try{await sendW(db.doc("turnos/"+u).set({extras:{[d]:ex[d]}},{merge:true}));toast("Extra agregado · "+ddmm(d))}catch(err){toast("No se guardó.")}return}
+  if(t.dataset.extdel){const[u,d]=t.dataset.extdel.split("|");const cur=S.people.get(u)||{};const ex={...(cur.extras||{})};delete ex[d];S.people.set(u,{...cur,extras:ex});keepHS();drawHor();
+    try{await sendW(db.doc("turnos/"+u).update({["extras."+d]:firebase.firestore.FieldValue.delete()}))}catch(err){toast("No se pudo quitar");return}toast("Extra quitado")}});
 function drawHor(){if(!HS)return;const u=HS.u;const opts=[...TF.filter(x=>x.a&&x.b).map(x=>[x.id,x.n.replace(/^\S+\s/,"").replace(/\s*Turno\s*/i,"")+" turno"]),["p","Propio"],["libre","Libre"]];
   const usaP=ORD.some(dd=>HS.sem[dd]==="p");const pa=document.getElementById("hp-a");if(pa)HS.p=["hp-a","hp-b","hp-c","hp-d"].map(id=>document.getElementById(id).value);
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Horario">
@@ -3377,6 +3417,7 @@ function drawHor(){if(!HS)return;const u=HS.u;const opts=[...TF.filter(x=>x.a&&x
       <div class="lbl">Segundo horario del mismo día (opcional)</div><div class="hor-grid"><label>Entrada<input type="time" id="hp-c" value="${esc(HS.p[2]||"")}"></label><label>Salida<input type="time" id="hp-d" value="${esc(HS.p[3]||"")}"></label></div>`:""}
     <p class="hint" style="margin:0">${TF.filter(x=>x.a&&x.b).map(x=>esc(x.n)+": "+tfTxt(x)).join(" · ")}. El día sin marcar no cuenta.</p>
     <button type="button" class="primary" data-horsave="${esc(u)}">Guardar horario</button>
+    ${extrasHtml(u)}
     ${(S.people.get(u)||{}).horario?`<button type="button" class="danger" data-hordel="${esc(u)}">Quitar horario</button>`:""}
     <button type="button" class="ghost" data-equipo2>Volver al equipo</button></div></div>`}
 function horLabel(h){if(h&&h.sem)return semLabel(h);if(!h)return"";if(h.refs&&h.refs.length){const n=h.refs.map(tfById).filter(Boolean).map(x=>x.n);if(n.length)return n.join(" + ")}return horTxt([h.t1,h.t2].filter(t=>t&&t[0]&&t[1]))}
@@ -3396,7 +3437,7 @@ async function saveAuxQuien(n){n=String(n||"").trim();if(!n){toast("Escribí tu 
   const ns=[...(p.auxNombres||[]).filter(x=>x.toLowerCase()!==n.toLowerCase()),n].slice(-20);const v={auxHoy:{dia:today(),nome:n,em:Date.now()},auxNombres:ns};
   S.people.set(S.me,{...p,...v});closeSheet();render(true);toast("Hola "+n+" · tus entregas de hoy quedan a tu nombre");
   try{await db.doc("turnos/"+S.me).set(v,{merge:true})}catch(e){}}
-function turnosHoy(u){if(isAux(u))return null;const h=(S.people.get(u)||{}).horario;if(!h)return null;
+function turnosHoy(u){if(isAux(u))return null;{const ex=((S.people.get(u)||{}).extras||{})[today()];if(ex&&Array.isArray(ex.r)&&ex.r.length)return ex.r.map(x=>String(x).split("|"))}const h=(S.people.get(u)||{}).horario;if(!h)return null;
   if(h.res){const r=h.res[new Date().getDay()];if(r==="libre")return"libre";return Array.isArray(r)&&r.length?r.map(x=>typeof x==="string"?x.split("|"):x):null}if((h.libres||[]).includes(new Date().getDay()))return"libre";
   const ts=[h.t1,h.t2].filter(t=>t&&t[0]&&t[1]);return ts.length?ts:null}
 const minTxt=m=>m>=60?Math.floor(m/60)+" h"+(m%60?" "+(m%60)+" min":""):m+" min";
@@ -3744,6 +3785,27 @@ function clientesBlock(list){
     ${top.map((c,i)=>`<div class="rk-row"><span class="rk-pos ${i<3?"top":""}">${i+1}º</span><div class="rk-main"><div class="rk-name"><b>${esc(c.nome)}</b></div><span class="rk-bar"><i style="width:${(c.n/max*100).toFixed(1)}%"></i></span></div>
       <span class="rk-n num">${c.n}<small>${gs(c.total)}</small></span></div>`).join("")}</div></section>`}
 var PANELINI=false,DUPSIG="";
+const NRT=[["ausente","Cliente ausente"],["noatiende","Cliente no atiende"],["direccion","Dirección incorrecta"],["cancelo","El cliente canceló"],["comercio","Problema con el comercio"],["otro","Otro"]];
+var NRS=null;
+function openNoRealizada(key){const d=S.items.get(key)||S.items.get(key);if(!d)return;NRS=NRS&&NRS.key===key?NRS:{key,tipo:"ausente",met:"efectivo"};edit=null;
+  layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="No realizada">${sheetHead("No se pudo entregar")}
+    <p class="hint" style="margin:0"><b>${esc(d.cliente||"Pedido")}</b> · queda como <b>tentativa no realizada</b>: no cuenta como entrega concluida ni en el ranking, pero queda registrada. Se crea también una ocurrencia para el dueño.</p>
+    <div class="lbl">¿Qué pasó?</div><div class="chips">${NRT.map(([k,l])=>`<button type="button" class="chip ${NRS.tipo===k?"on":""}" data-nrt="${k}">${l}</button>`).join("")}</div>
+    <div class="field"><label for="nr-d">Contá lo que pasó</label><input id="nr-d" maxlength="200" placeholder="Ej.: llamé 3 veces y no atendió" value="${esc(NRS.desc||"")}"></div>
+    <div class="field"><label for="nr-v">¿Cobraste algo igual? (deslocamiento)</label><div class="money"><span>₲</span><input id="nr-v" inputmode="numeric" value="${NRS.val?fmtInput(NRS.val):""}" placeholder="0"></div></div>
+    <div class="chips">${["efectivo","transferencia"].map(k=>`<button type="button" class="chip ${NRS.met===k?"on":""}" data-nrm="${k}">${M[k].n}</button>`).join("")}</div>
+    <small class="hint" style="margin:0">Si cobró algo, ese valor cuenta en la plata y en la comisión igual que siempre. Si no cobró nada, dejalo en 0.</small>
+    <button type="button" class="primary" data-nrsave="${esc(key)}">Registrar como no realizada</button></div></div>`}
+function nrKeep(){if(!NRS)return;const a=document.getElementById("nr-d"),b=document.getElementById("nr-v");if(a)NRS.desc=a.value;if(b)NRS.val=parseVal(b.value)}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-nrabrir],[data-nrt],[data-nrm],[data-nrsave]");if(!t)return;
+  if(t.dataset.nrabrir){NRS=null;openNoRealizada(t.dataset.nrabrir);return}
+  if(t.dataset.nrt){nrKeep();NRS.tipo=t.dataset.nrt;openNoRealizada(NRS.key);return}
+  if(t.dataset.nrm){nrKeep();NRS.met=t.dataset.nrm;openNoRealizada(NRS.key);return}
+  if(t.dataset.nrsave){nrKeep();const k=t.dataset.nrsave,d=S.items.get(k);if(!d)return;const tl=(NRT.find(x=>x[0]===NRS.tipo)||[0,"Otro"])[1];
+    if(NRS.tipo==="otro"&&!(NRS.desc||"").trim()){toast("Contá qué pasó");return}
+    const v=Math.max(0,Number(NRS.val)||0);const now=Date.now();const t0=(d.central&&d.central.em)||d.criadoEm||0;
+    const p={estado:"ok",nr:true,nrTipo:NRS.tipo,nrMotivo:tl+((NRS.desc||"").trim()?": "+NRS.desc.trim():""),nrEm:now,nrPor:S.me||"",metodo:NRS.met,valor:v,dia:today(),criadoEm:now,t0,hist:[...(d.hist||[]),{e:"no realizada",em:now,por:S.me||"",m:tl}]};
+    closeSheet();try{await patchItem(k,p);try{await ocAddAuto(d._u,{...d,...p},NRS.tipo,tl,(NRS.desc||"").trim())}catch(err){}toast("Registrada como no realizada"+(v?" · cobrado "+gs(v):""))}catch(err){toast("No se guardó.")}NRS=null}});
 function viewInforme(){
   if(!PANELINI&&S.owner&&S.mode==="db"){PANELINI=true;if(infoMode==="semana")infoMode="panel"}
   if(infoMode==="panel"&&!S.owner)infoMode="semana";
@@ -3799,11 +3861,27 @@ function viewPanel(){const t=today();const P=pnPeriodos();try{mesResAuto()}catch
     <div class="pn-team"><div><b class="num">${conHoy.size}</b><span>trabajaron hoy</span></div><div><b class="num">${turno.length}</b><span>en turno ahora</span></div><div><b class="num">${gente.length}</b><span>en el equipo</span></div>${caminoN?`<div><b class="num">${caminoN}</b><span>en camino</span></div>`:""}</div>
     <section class="pn-sec"><h3>Para revisar</h3><button type="button" class="pn-al conf" data-conf="semana">${icSvg("check")}<span><b>Conferencia de la semana</b><br><small>Debía, liquidado, caja contada y diferencias por delivery</small></span><span class="caja-go">›</span></button>${alertas||`<div class="pn-ok">${icSvg("check")} Todo al día: no hay cajas abiertas, deudas ni pedidos pendientes.</div>`}</section>
     <div class="pn-cards">${P.map(card).join("")}</div>
+    ${turnosBlock()}
     ${fil.length?`<section class="pn-sec"><h3>Desempeño del mes</h3><div class="pn-tab"><div class="pn-tr pn-th"><span>Delivery</span><span>Entregas</span><span>Total</span><span>Comisión</span></div>
       ${fil.map((g,i)=>{const pv=prev.get(g.k)||0;const dts=dt(g);return `<button type="button" class="pn-tr" ${String(g.k).startsWith("n:")?"":`data-pnver="${esc(g.k)}"`}><span class="pn-nm"><b>${i+1}. ${esc(g.name)}</b><small>${plural(dts,"día")} · ${dts?Math.round(g.s.n/dts*10)/10:0} por día ${pnDelta(g.s.n,pv)}</small></span><b class="num">${g.s.n}</b><span class="num">${gs(g.s.total)}</span><span class="num">${gs(g.s.com)}</span></button>`}).join("")}</div>
       <small class="hint">La flecha compara con los mismos días del mes pasado. Tocá un nombre para ver su día.</small></section>`:""}
   </div>`}
 var PNLOAD={};
+/* ===== Turnos: entregas por turno asignado (el turno queda guardado en cada entrega al cargarla; las viejas usan el horario actual) ===== */
+var PNT="sem";
+function turnoDeEnt(d){if(d.turno)return{id:d.extra?"x:"+d.turno:d.turno,n:d.extra?"Extra":(d.turnoN||"Turno")};const t=turnoDe(d._u,d.dia);return t?{id:t.extra?"x:"+t.id:t.id,n:t.extra?"Extra":t.n}:{id:"-",n:"Sin turno asignado"}}
+function turnoRep(from,to){const m=new Map();for(const e of allRange(from,to)){const d=e[1];if(isLegacy(d))continue;const t=turnoDeEnt(d);const k=t.id.startsWith("x:")?"x":t.id;
+    if(!m.has(k))m.set(k,{k,n:t.n,l:[],jor:new Set(),del:new Set()});const g=m.get(k);g.l.push(e);g.jor.add(d._u+"|"+d.dia);g.del.add(d._u)}
+  const ord=k=>k==="x"?90:k==="-"?99:k==="p"?80:(TF.findIndex(x=>x.id===k)+1||50);
+  return[...m.values()].map(g=>({...g,s:stats(g.l)})).sort((a,b)=>ord(a.k)-ord(b.k))}
+function turnosBlock(){const R=PNT==="mes"?[today().slice(0,8)+"01",today()]:PNT==="hoy"?[today(),today()]:[weekStart(today()),today()];const T=turnoRep(R[0],R[1]);
+  const mx=Math.max(1,...T.map(g=>g.s.n));
+  return `<section class="pn-sec"><h3>Por turno</h3><div class="chips">${[["hoy","Hoy"],["sem","Semana"],["mes","Mes"]].map(([k,l])=>`<button type="button" class="chip ${PNT===k?"on":""}" data-pnt="${k}">${l}</button>`).join("")}</div>
+    ${T.length?`<div class="tu-list">${T.map(g=>{const jor=g.jor.size;const prod=jor?Math.round(g.s.n/jor*10)/10:0;return `<div class="tu-card"><div class="tu-h"><b>${esc(g.n)}</b><span class="num">${g.s.n} <small>entregas</small></span></div>
+      <span class="an-bar"><i style="width:${Math.round(g.s.n*100/mx)}%"></i></span>
+      <div class="tu-g"><span>Deliverys<b class="num">${g.del.size}</b></span><span>Por delivery y día<b class="num">${prod}</b></span><span>Movimiento<b class="num">${gs(g.s.total)}</b></span><span>Comisiones<b class="num">${gs(g.s.com)}</b></span>${g.s.nr?`<span>No realizadas<b class="num">${g.s.nr}</b></span>`:""}</div></div>`}).join("")}</div>
+      <small class="hint">Cuenta el turno que cada delivery tenía asignado ese día (horario o extra), no la hora de la entrega.</small>`:`<div class="empty">Sin entregas en este período.</div>`}</section>`}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pnt]");if(!t)return;PNT=t.dataset.pnt;render(true)});
 /* ===== Conferencia financiera: por delivery y por día, lo que debía, lo liquidado, la caja contada y las diferencias.
    Solo lee los datos; no cambia ninguna cuenta. ===== */
 var CFR="semana";
@@ -4439,11 +4517,58 @@ function viewSol(){
       :x.estado==="pendiente"?`<div class="sol-act"><button type="button" class="linkbtn small-link" data-sdel="${esc(x._id)}">Cancelar solicitud</button></div>`:""}
   </div>`};
   const pend=list.filter(x=>x.estado==="pendiente"||x.estado==="proceso"),done=list.filter(x=>x.estado==="listo"||x.estado==="rechazado");
-  return cambiosHtml+`${S.owner?`<p class="emp-hint" style="margin:0">Sos el dueño: acá recibís lo que piden los deliverys. Ellos ven en esta pestaña el botón “Nueva solicitud”.</p>
+  return ocurBlock()+cambiosHtml+`${S.owner?`<p class="emp-hint" style="margin:0">Sos el dueño: acá recibís lo que piden los deliverys. Ellos ven en esta pestaña el botón “Nueva solicitud”.</p>
     <button type="button" class="small add-e" data-newsol style="justify-self:start">+ Registrar solicitud de un delivery</button>`:`<button type="button" class="anotar" data-newsol><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span><b>Nueva solicitud</b><small>Certificado, uniforme, mochila, casco…</small></span></button>`}
   <section class="sec"><div class="sec-h"><h2>${S.owner?"Solicitudes de los deliverys":"Mis solicitudes"}</h2><span>${pend.length?plural(pend.length,"abierta"):""}</span></div>
     ${pend.length?pend.map(card).join(""):`<div class="empty">${S.owner?"No hay solicitudes abiertas.":"No tenés solicitudes abiertas. Tocá “Nueva solicitud” para pedir algo a la empresa."}</div>`}</section>
   ${done.length?`<section class="sec"><div class="sec-h"><h2>Resueltas</h2></div>${done.slice(0,15).map(card).join("")}</section>`:""}`}
+/* ===== Ocurrencias: el delivery registra en el momento; el dueño analiza, responde y resuelve ===== */
+const OCT=[["ausente","Cliente ausente"],["direccion","Dirección incorrecta"],["cancelado","Pedido cancelado"],["norealizada","Entrega no realizada"],["noatiende","Cliente no atiende"],["comercio","Problema con el comercio"],["operativo","Problema operativo"],["otro","Otro imprevisto"]];
+const OCE={abierta:["Abierta","p-due"],analisis:["En análisis","p-transfer"],resuelta:["Resuelta","p-cash"]};
+var OCF={st:"abiertas",u:"",per:30},OCN=null;
+function ocurBlock(){const all=[...ocur.values()].filter(x=>S.owner?!isBaja(x._u):x._u===S.me);
+  const lim=Date.now()-OCF.per*864e5;let l=all.filter(x=>(x.em||0)>=lim&&(!OCF.u||x._u===OCF.u)&&(OCF.st==="todas"||x.estado!=="resuelta")).sort((a,b)=>((a.estado==="resuelta")-(b.estado==="resuelta"))||(b.em||0)-(a.em||0));
+  const ab=all.filter(x=>x.estado!=="resuelta").length;
+  const ppl=S.owner?[...new Set(all.map(x=>x._u))]:[];
+  return `<section class="sec oc-sec"><div class="sec-h"><h2>Ocurrencias</h2><span>${ab?plural(ab,"abierta"):""}</span></div>
+    <button type="button" class="ghost oc-new" data-ocnew>${icSvg("alert")} Registrar ocurrencia</button>
+    <div class="chips">${[["abiertas","Sin resolver"],["todas","Todas"]].map(([k,l])=>`<button type="button" class="chip ${OCF.st===k?"on":""}" data-ocst="${k}">${l}</button>`).join("")}${[[7,"7 días"],[30,"30 días"],[90,"90 días"]].map(([k,l])=>`<button type="button" class="chip ${OCF.per===k?"on":""}" data-ocper="${k}">${l}</button>`).join("")}</div>
+    ${S.owner&&ppl.length>1?`<div class="chips"><button type="button" class="chip ${!OCF.u?"on":""}" data-ocu="">Todos</button>${ppl.map(u=>`<button type="button" class="chip ${OCF.u===u?"on":""}" data-ocu="${esc(u)}">${esc((personName(u)||"").split(" ")[0])}</button>`).join("")}</div>`:""}
+    ${l.length?l.map(ocCard).join(""):`<div class="empty">${OCF.st==="abiertas"?"No hay ocurrencias sin resolver.":"Sin ocurrencias en este período."}</div>`}</section>`}
+function ocCard(x){const e=OCE[x.estado]||OCE.abierta;const k=x._u+"|"+x._id;const nm=u=>(personName(u)||"").split(" ")[0];
+  return `<div class="sol oc"><div class="sol-h"><div class="who"><b>${esc(x.tipoN||"Ocurrencia")}</b><small>${S.owner?esc(nm(x._u))+" · ":""}${x.em?ddmm(keyOf(new Date(x.em)))+" "+hhmm(x.em):""}${x.por&&x.por!==x._u?" · registró "+esc(nm(x.por)):""}</small></div><span class="pill ${e[1]}">${e[0]}</span></div>
+    ${x.entCli||x.ent?`<small class="oc-ent">Entrega: ${esc(x.entCli||"")}${x.entVal?" · "+gs(x.entVal):""}${x.ent?" · "+entCode(x.ent):""}${x.entDia?" · "+ddmm(x.entDia):""}</small>`:""}
+    ${x.desc?`<p class="sol-d">${esc(x.desc)}</p>`:""}
+    ${(x.hist||[]).length?`<div class="oc-h">${x.hist.map(h=>`<div><small>${h.em?ddmm(keyOf(new Date(h.em)))+" "+hhmm(h.em):""} · ${esc(h.porNome||nm(h.por)||"")}${h.estado?" · "+esc((OCE[h.estado]||[h.estado])[0]):""}</small>${h.texto?`<span>${esc(h.texto)}</span>`:""}</div>`).join("")}</div>`:""}
+    ${S.owner?`<div class="oc-act"><input id="oc-r-${esc(x._id)}" placeholder="Respuesta o cómo se resolvió…" maxlength="200">
+      <div class="sol-act">${x.estado!=="analisis"&&x.estado!=="resuelta"?`<button type="button" class="small" data-ocset="${esc(k)}|analisis">En análisis</button>`:""}${x.estado!=="resuelta"?`<button type="button" class="small ok" data-ocset="${esc(k)}|resuelta">Resolver</button>`:`<button type="button" class="small" data-ocset="${esc(k)}|abierta">Reabrir</button>`}<button type="button" class="small" data-ocset="${esc(k)}|">Responder</button></div></div>`:""}</div>`}
+function openOcNew(){const ds=S.owner?activos().filter(u=>u!==S.me):[S.me];if(!OCN)OCN={u:S.owner?(S.filter!=="all"&&S.filter?S.filter:ds[0]||S.me):S.me,tipo:"ausente",ent:"",desc:""};
+  const ents=[...S.items.values()].filter(d=>d._u===OCN.u&&d.dia>=addDays(today(),-2)).sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0)).slice(0,40);
+  edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Ocurrencia">${sheetHead("Registrar ocurrencia")}
+    ${S.owner?`<div class="lbl">Delivery</div><div class="chips">${ds.map(u=>`<button type="button" class="chip ${OCN.u===u?"on":""}" data-ocnu="${esc(u)}">${esc((personName(u)||"").split(" ")[0])}</button>`).join("")}</div>`:""}
+    <div class="lbl">Tipo</div><div class="chips">${OCT.map(([k,l])=>`<button type="button" class="chip ${OCN.tipo===k?"on":""}" data-ocnt="${k}">${l}</button>`).join("")}</div>
+    <div class="field"><label for="oc-e">Entrega relacionada</label><select id="oc-e"><option value="">Ninguna / no aplica</option>${ents.map(d=>`<option value="${esc(d._id)}" ${OCN.ent===d._id?"selected":""}>${ddmm(d.dia)} ${d.criadoEm?hhmm(d.criadoEm):""} · ${esc(d.cliente||"Sin cliente")} · ${gs(d.valor)}${isCamino(d)?" · en camino":""}</option>`).join("")}</select></div>
+    <div class="field"><label for="oc-d">¿Qué pasó?</label><textarea id="oc-d" rows="3" maxlength="400" placeholder="Contá lo que pasó">${esc(OCN.desc||"")}</textarea></div>
+    <button type="button" class="primary" data-ocsave>Registrar</button></div></div>`}
+function ocKeep(){if(!OCN)return;const e=document.getElementById("oc-e"),d=document.getElementById("oc-d");if(e)OCN.ent=e.value;if(d)OCN.desc=d.value}
+async function ocGuardar(u,o){const id=uid();const doc={...o,estado:"abierta",em:Date.now(),dia:today(),por:S.me||"",porNome:personName(S.me)||"",hist:[]};
+  ocur.set(u+"|"+id,{...doc,_u:u,_id:id});render();await sendW(db.doc("turnos/"+u+"/ocur/"+id).set(doc))}
+async function ocAddAuto(u,d,tipo,tl,desc){if(!db||S.mode!=="db")return;const map={ausente:"ausente",noatiende:"noatiende",direccion:"direccion",cancelo:"cancelado",comercio:"comercio",otro:"norealizada"};const k=map[tipo]||"norealizada";
+  await ocGuardar(u,{tipo:k,tipoN:(OCT.find(x=>x[0]===k)||[0,tl])[1],desc:"No se pudo entregar"+(desc?": "+desc:""),ent:d._id||"",entCli:d.cliente||"",entVal:d.valor||0,entDia:d.dia||"",auto:true})}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-ocnew],[data-ocst],[data-ocper],[data-ocu],[data-ocnu],[data-ocnt],[data-ocsave],[data-ocset]");if(!t)return;
+  if(t.hasAttribute("data-ocnew")){OCN=null;openOcNew();return}
+  if(t.dataset.ocst){OCF.st=t.dataset.ocst;render(true);return}
+  if(t.dataset.ocper){OCF.per=Number(t.dataset.ocper);render(true);return}
+  if(t.dataset.ocu!==undefined&&t.hasAttribute("data-ocu")){OCF.u=t.dataset.ocu;render(true);return}
+  if(t.dataset.ocnu){ocKeep();OCN.u=t.dataset.ocnu;OCN.ent="";openOcNew();return}
+  if(t.dataset.ocnt){ocKeep();OCN.tipo=t.dataset.ocnt;openOcNew();return}
+  if(t.hasAttribute("data-ocsave")){ocKeep();if(!(OCN.desc||"").trim()){toast("Contá qué pasó");return}const d=OCN.ent?[...S.items.values()].find(x=>x._u===OCN.u&&x._id===OCN.ent):null;
+    const o={tipo:OCN.tipo,tipoN:(OCT.find(x=>x[0]===OCN.tipo)||[0,"Otro"])[1],desc:OCN.desc.trim(),ent:d?d._id:"",entCli:d?(d.cliente||""):"",entVal:d?(d.valor||0):0,entDia:d?d.dia:""};const u=OCN.u;OCN=null;closeSheet();
+    try{await ocGuardar(u,o);toast(S.owner?"Ocurrencia registrada":"Ocurrencia enviada al dueño")}catch(err){toast("No se guardó.")}return}
+  if(t.dataset.ocset!==undefined&&t.hasAttribute("data-ocset")){if(!S.owner)return;const[u,id,st]=t.dataset.ocset.split("|");const x=ocur.get(u+"|"+id);if(!x)return;
+    const inp=document.getElementById("oc-r-"+id);const tx=(inp&&inp.value||"").trim();if(!st&&!tx){toast("Escribí la respuesta");if(inp)inp.focus();return}
+    const h={em:Date.now(),por:S.me,porNome:personName(S.me)||"",...(st?{estado:st}:{}),...(tx?{texto:tx}:{})};const patch={hist:[...(x.hist||[]),h],...(st?{estado:st}:{}),resp:S.me,respNome:personName(S.me)||"",...(st==="resuelta"?{resueltaEm:Date.now()}:{})};
+    ocur.set(u+"|"+id,{...x,...patch});render(true);try{await sendW(db.doc("turnos/"+u+"/ocur/"+id).update(patch));toast(st==="resuelta"?"Ocurrencia resuelta":st==="analisis"?"En análisis":st==="abierta"?"Reabierta":"Respuesta guardada")}catch(err){toast("No se guardó.")}}});
 function openNewSol(){edit=null;
   const ds=S.owner?activos().filter(u=>u!==S.me):[];if(S.owner&&!ds.includes(solPara))solPara=ds[0]||null;
   if(S.owner&&!ds.length){toast("Todavía no hay deliverys registrados");return}
@@ -4512,6 +4637,9 @@ function drawSheet(){if(!edit){layer.innerHTML="";return}
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Editar entrega">
     <h3>${na?"Pedir cambio":"Editar entrega"} <small class="ent-code">${entCode((S.items.get(edit.key)||{})._id)}</small></h3>
     ${(()=>{const it=S.items.get(edit.key)||{};return it.criadoEm?`<small class="hint" style="margin:-6px 0 0">Cargada el ${ddmm(it.dia||keyOf(new Date(it.criadoEm)))} a las ${hhmm(it.criadoEm)}${it._u?" · "+esc((personName(it._u)||"").split(" ")[0]):""}${it.quien?" ("+esc(it.quien)+")":""}</small>`:""})()}
+    ${(()=>{const it=S.items.get(edit.key)||{};const H=it.hist||[];const nm=u=>u?(personName(u)||"").split(" ")[0]:"";
+      return (it.nr?`<div class="nr-box">${icSvg("alert")}<span><b>Tentativa no realizada</b><small>${esc(it.nrMotivo||"")}</small></span>${S.owner&&!na?`<button type="button" class="linkbtn small-link" data-nrundo="${esc(edit.key)}">Volver a concluida</button>`:""}</div>`:"")+
+      (H.length?`<details class="hist"><summary>Historial (${H.length})</summary>${H.map(h=>`<div><b>${esc(h.e)}</b> <small>${h.em?ddmm(keyOf(new Date(h.em)))+" "+hhmm(h.em):""}${h.por?" · "+esc(nm(h.por)):""}${h.m?" · "+esc(h.m):""}</small></div>`).join("")}</details>`:"")})()}
     ${na?`<p class="hint" style="margin:0">${pc?"<b>Ya hay un cambio pendiente</b> para esta entrega. Esperá la respuesta del dueño.":"El dueño tiene que aprobar el cambio antes de que se aplique."}</p>`:""}
     <div class="money"><span>₲</span><input id="e-val" inputmode="numeric" value="${fmtInput(edit.valor)}" aria-label="Monto"></div>
     <div class="methods">${methodBtns("data-emetodo",edit.metodo)}</div>
@@ -4543,6 +4671,7 @@ function openCamino(key){const d=S.items.get(key);if(!d)return;edit=null;
     ${d.metPlan&&d.pagoTipo!=="todo"?`<button type="button" class="primary big-fin" data-entregado="${esc(key)}" data-how="${d.metPlan}">✓ Entregado · ${M[d.metPlan].n}</button><p class="hint" style="margin:0">¿Pagó de otra forma? Elegí abajo:</p>`:`<p class="hint" style="margin:0"><b>¿Cómo te pagó el cliente?</b> Al tocar, la entrega queda finalizada, sale de “En camino” y se suma a las entregas del día.</p>`}
     <div class="methods">${(d.pagoTipo==="todo"?["pagado"]:metKeys()).map(k=>`<button type="button" class="method m-${M[k].c}" data-entregado="${esc(key)}" data-how="${k}">${ICON[k]}${M[k].n}<small>${M[k].sub}</small></button>`).join("")}</div>
     ${S.mode==="db"&&d.pagoTipo!=="todo"?`<button type="button" class="method m-due pend-big" data-entregado="${esc(key)}" data-how="transferencia" data-pendc="1">⏳ Me transfiere después<small>queda en “por cobrar” hasta que llegue</small></button>`:""}
+    <button type="button" class="ghost nr-btn" data-nrabrir="${esc(key)}">${icSvg("alert")} No se pudo entregar</button>
     <button class="danger" data-cdel="${esc(key)}">Quitar de la lista sin registrar</button>
   </div></div>`}
 function openPct(){edit=null;const ids=S.mode==="db"?activos():[];
@@ -5014,7 +5143,7 @@ layer.addEventListener("click",async e=>{
     if(how==="anotado"&&!(d.cliente||"").trim()){toast("Para anotar, el pedido necesita nombre de cliente");return}
     const r=S.mode==="db"&&!S.owner&&pagoOf(S.me,today())?"Hoy ya fue liquidado. Pedile al dueño que lo registre.":"";if(r){lockedMsg(r);return}
     if(t.dataset.pendc&&!(d.cliente||"").trim()){toast("Para cobrar después, el pedido necesita nombre de cliente");return}
-    closeSheet();try{if(t.dataset.pendc)addPend(d._u,d._id,{...d,dia:today()}).catch(()=>{});const t0=(d.central&&d.central.em)||d.criadoEm||0;await patchItem(k,how==="fijo"?{estado:"ok",metodo:how,valor:0,dia:today(),criadoEm:Date.now(),t0}:{estado:"ok",metodo:how,dia:today(),criadoEm:Date.now(),t0});toast(t.dataset.pendc?"Entregado · ⏳ transferencia por cobrar":"Entrega finalizada · "+M[how].n)}catch(err){toast("No se guardó.")}return}
+    closeSheet();try{if(t.dataset.pendc)addPend(d._u,d._id,{...d,dia:today()}).catch(()=>{});const t0=(d.central&&d.central.em)||d.criadoEm||0;const hist=[...(d.hist||[]),{e:"entregada",em:Date.now(),por:S.me||""}];await patchItem(k,how==="fijo"?{estado:"ok",metodo:how,valor:0,dia:today(),criadoEm:Date.now(),t0,hist}:{estado:"ok",metodo:how,dia:today(),criadoEm:Date.now(),t0,hist});toast(t.dataset.pendc?"Entregado · ⏳ transferencia por cobrar":"Entrega finalizada · "+M[how].n)}catch(err){toast("No se guardó.")}return}
   if(t.dataset.cdel){if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo para quitarlo";return}
     const k=t.dataset.cdel;closeSheet();try{await delItem(k);toast("Quitado de la lista")}catch(err){toast("No se eliminó.")}return}
   if(t.hasAttribute("data-nsave")){const n=document.getElementById("n-val").value.trim();if(!n){toast("Escribí tu nombre");return}closeSheet();try{await saveName(n);toast("Nombre guardado")}catch(err){noPerm()}return}
