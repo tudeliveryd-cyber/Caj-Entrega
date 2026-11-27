@@ -1359,6 +1359,10 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 .sol.oc .oc-ent{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}.oc-h{display:grid;gap:4px;margin-top:8px;border-left:2px solid var(--line);padding-left:10px}.oc-h div{display:grid}.oc-h small{color:var(--muted);font-size:11.5px}.oc-h span{font-size:13.5px}
 .oc-act{display:grid;gap:6px;margin-top:8px}.oc-act input{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
 #layer select,#layer textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.fc-open{display:flex;align-items:center;justify-content:center;gap:8px}.fc-open .ic{width:18px;height:18px}
+.fc-rows{display:grid;border:1px solid var(--line);border-radius:14px;overflow:hidden}.fc-rows>div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}.fc-rows>div:last-child{border-bottom:0}.fc-rows span{color:var(--muted)}
+.fc-sello{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:2px solid #3ddc97;background:rgba(61,220,151,.08)}.fc-sello .ic{width:24px;height:24px;color:#3ddc97}.fc-sello span{display:grid}.fc-sello b{letter-spacing:.12em;color:#3ddc97}.fc-sello small{color:var(--muted)}
+.cf-ab>div button{flex:none}
 .dvm-list{display:grid}.dvm-it{display:flex;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left}
 .dvm-it .ic{width:22px;height:22px;color:var(--accent);flex:none}.dvm-it>span:nth-child(2){display:grid;flex:1}.dvm-it b{font-size:16px}.dvm-it small{color:var(--muted);font-size:13px}
 </style>
@@ -3276,6 +3280,7 @@ function openCuenta(u){edit=null;const c=cuentaDe(u);const ro=!S.owner;
     </div>
     ${ro?(c.saldo>0?`<button type="button" class="primary" data-pagarqr>${icSvg("qr")} Pagar con QR · ${gs(c.saldo)}</button>`:"")+`<p class="hint" style="margin:0">${c.saldo>0?"Pagá escaneando el QR de la empresa y avisá: cuando la empresa confirme, se descuenta acá.":"Cuando registren tu pago, se descuenta acá."}</p>`:""}<div class="cta-acts" ${ro?"hidden":""}><button type="button" class="small pay" data-movnew="${esc(u)}|abono">+ Registrar pago</button><button type="button" class="small" data-movnew="${esc(u)}|deuda">+ Deuda anterior / préstamo</button></div>
     ${ro?"":`<a class="wa-big" href="${esc(cuentaWa(u,c))}" target="_blank" rel="noopener">📲 Enviar estado de cuenta</a>`}
+    ${S.owner&&!ro&&S.mode==="db"?`<button type="button" class="ghost fc-open" data-fech="${esc(u)}">${icSvg("check")} Cierre y conferencia</button>`:""}
     ${!ro&&c.dias.some(x=>x.dia<today())?(()=>{const ant=c.dias.filter(x=>x.dia<today());const sm=ant.reduce((a,x)=>a+x.s.saldo,0);return `<button type="button" class="primary hasta-ayer" data-hastaayer="${esc(u)}">${icSvg("checkc")} Pagó hasta ayer · ${plural(ant.length,"día")} · ${gs(Math.abs(sm))}</button>`})():""}
     ${!ro&&(c.dias.length||c.ms.length)?`<button type="button" class="ghost" data-saldar="${esc(u)}">✓ Saldar todo (queda en cero)</button>`:""}
     ${ro?"":`<p class="hint" style="margin:0">Pago parcial: registrá lo que pagó y el saldo baja. <b>Pagó hasta ayer</b> salda todos los días anteriores y deja el de hoy. <b>Pagó este día</b> salda solo ese día y deja los otros pendientes. “Saldar todo” marca todos los días como pagados y cierra la cuenta.</p>`}</div></div>`}
@@ -4276,6 +4281,52 @@ async function doExport(from,to,tag){const st=document.getElementById("exp-st");
   try{const blob=makeXlsx([{name:"Deliverys",rows:hDel,w:[22,10,15,10,14,12,13,12,12,11,12,17,26,15,15],money:[4,5,6,7,8,10,11,12]},{name:"Entregas",rows:hEnt,w:[11,7,18,14,24,13,13,12,9,14,28],money:[6,7]},{name:"Por día",rows:hDia,w:[10,9,14,12,15,15],money:[2,3,4,5]},{name:"Gastos",rows:hGas,w:[10,18,16,12,28],money:[3]},{name:"Caja",rows:hCaj,w:[10,18,13,14,14,12,9],money:[2,3,4,5]}]);
     await shareFile(blob,file);try{const ym=from.slice(0,7);if(from===ym+"-01"&&to===mesRange(ym).to)localStorage.setItem("caixa_bkp_"+ym,String(Date.now()))}catch(e){}say("Listo ✓ "+plural(T.n,"entrega")+" en "+file)}
   catch(e){say("No se pudo armar la planilla. Probá de nuevo.")}}
+/* ===== Cierre individual y CONFERIDO: un sello aparte; no paga, no cambia saldos ni el "Pagó este día" ===== */
+var FCK="semana";const FCONF=new Map();
+function fcRango(k){const t=today(),lun=weekStart(t);return({hoy:[t,t,"Hoy"],ayer:[addDays(t,-1),addDays(t,-1),"Ayer"],semana:[lun,t,"Esta semana"],semPas:[addDays(lun,-7),addDays(lun,-1),"Semana pasada"],mes:[t.slice(0,8)+"01",t,"Este mes"]})[k]}
+function fcDatos(u,from,to){const l=allRange(from,to).filter(([,d])=>d._u===u&&!isLegacy(d));const st=stats(l);
+  const anul=[...S.anul.values()].filter(d=>d._u===u&&d.dia>=from&&d.dia<=to).reduce((a,d)=>a+(d.cant||1),0);
+  const dias=[...new Set(l.map(([,d])=>d.dia))].sort();let liq=0,diasLiq=0,diasSaldo=0;
+  for(const dia of dias){const sd=stats(l.filter(([,d])=>d.dia===dia));if(!sd.saldo)continue;diasSaldo++;const pg=pagoOf(u,dia);if(pg){diasLiq++;if(pg.sentido!=="recibe")liq+=pg.monto||0}}
+  const abonos=[...movs.values()].filter(m=>m._u===u&&m.tipo==="abono"&&m.em&&keyOf(new Date(m.em))>=from&&keyOf(new Date(m.em))<=to).reduce((a,m)=>a+(m.monto||0),0);
+  const oc=[...ocur.values()].filter(x=>x._u===u&&x.dia>=from&&x.dia<=to);
+  return{st,anul,dias:dias.length,liq,diasLiq,diasSaldo,abonos,pend:cuentaDe(u).saldo,oc:oc.length,ocAb:oc.filter(x=>x.estado!=="resuelta").length}}
+async function fcLoad(u){try{const sn=await db.collection("liq/"+u+"/conf").orderBy("em","desc").limit(30).get();FCONF.set(u,sn.docs.map(d=>({...d.data(),_id:d.id})))}catch(e){FCONF.set(u,FCONF.get(u)||[])}}
+async function openFech(u,k){if(k)FCK=k;if(!FCONF.has(u)){edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Cierre">${sheetHead("Cierre de "+esc((personName(u)||"").split(" ")[0]))}<div class="empty">Cargando…</div></div></div>`;await fcLoad(u)}
+  const[from,to,lab]=fcRango(FCK);const D=fcDatos(u,from,to);const H=FCONF.get(u)||[];const ya=H.find(c=>c.from===from&&c.to===to);const nm=(personName(u)||"").split(" ")[0];
+  const row=(k,v,cl)=>`<div><span>${k}</span><b class="num ${cl||""}">${v}</b></div>`;
+  edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Cierre">${sheetHead("Cierre de "+esc(nm))}
+    <div class="chips">${["hoy","ayer","semana","semPas","mes"].map(x=>`<button type="button" class="chip ${FCK===x?"on":""}" data-fck="${esc(u)}|${x}">${fcRango(x)[2]}</button>`).join("")}</div>
+    <p class="hint" style="margin:0">${lab}: ${from===to?ddmm(from):ddmm(from)+" al "+ddmm(to)}</p>
+    ${ya?`<div class="fc-sello">${icSvg("check")}<span><b>CONFERIDO</b><small>por ${esc(ya.porNome||"")} el ${ddmm(keyOf(new Date(ya.em)))} a las ${hhmm(ya.em)}</small></span></div>`:""}
+    <div class="lbl">Entregas</div><div class="fc-rows">${row("Registradas (todas)",D.st.n+D.st.nr+D.anul)}${row("Concluidas",D.st.n)}${row("No realizadas",D.st.nr,D.st.nr?"c-due":"")}${row("Canceladas (anuladas)",D.anul,D.anul?"c-due":"")}</div>
+    <div class="lbl">Valores (cálculo de siempre)</div><div class="fc-rows">${row("Valores registrados (cobrado)",gs(D.st.total))}${row("Comisión de la empresa",gs(D.st.com))}${row(D.st.saldo>=0?"Debía a la empresa en el período":"La empresa le debía en el período",gs(Math.abs(D.st.saldo)),D.st.saldo>0?"c-due":"c-cash")}
+      ${row("Liquidado (Pagó este día)",gs(D.liq))}${D.abonos?row("Pagos parciales registrados",gs(D.abonos)):""}${row("Saldo pendiente hoy (toda la cuenta)",gs(Math.abs(D.pend))+(D.pend<0?" a favor":""),D.pend>0?"c-due":"c-cash")}</div>
+    <div class="lbl">Situación</div><div class="fc-rows">${row("Días con saldo liquidados",D.diasLiq+" de "+D.diasSaldo,D.diasLiq<D.diasSaldo?"c-due":"c-cash")}${row("Ocurrencias",D.oc+(D.ocAb?" ("+D.ocAb+" sin resolver)":""),D.ocAb?"c-due":"")}</div>
+    <p class="hint" style="margin:0"><b>Conferido no es pagado:</b> solo deja constancia de que revisaste este cierre. No cambia saldos, comisiones ni el “Pagó este día”.</p>
+    ${ya?"":`<button type="button" class="primary" data-fcok="${esc(u)}">${icSvg("check")} Marcar como CONFERIDO</button>`}
+    <button type="button" class="ghost" data-fcpdf="${esc(u)}">${icSvg("clipboard")} Comprobante PDF${ya?" · CONFERIDO":""}</button>
+    ${H.length?`<div class="lbl">Historial de conferencias</div><div class="cf-ab">${H.map(c=>`<div><span>${c.from===c.to?ddmm(c.from):ddmm(c.from)+" al "+ddmm(c.to)} · ${esc((c.porNome||"").split(" ")[0])}<br><small>${ddmm(keyOf(new Date(c.em)))} ${hhmm(c.em)} · ${c.n} entregas · ${gs(c.total)}</small></span><button type="button" class="linkbtn small-link" data-fcpdfh="${esc(u)}|${esc(c._id)}">PDF</button></div>`).join("")}</div>`:""}
+  </div></div>`}
+async function fcPdf(u,c){let J;try{J=await pdfLib()}catch(e){toast("Para el PDF hace falta internet la primera vez");return}
+  const nm=personName(u)||"";let D,from,to;if(c){from=c.from;to=c.to}else{[from,to]=fcRango(FCK);}D=c?null:fcDatos(u,from,to);
+  const v=c||{n:D.st.n,nr:D.st.nr,anul:D.anul,total:D.st.total,com:D.st.com,saldoPer:D.st.saldo,liq:D.liq,abonos:D.abonos,pend:D.pend,oc:D.oc,ocAb:D.ocAb};
+  const conf=c||(FCONF.get(u)||[]).find(x=>x.from===from&&x.to===to);
+  const doc=pdfDoc(J,"Cierre de "+nm,"Período: "+(from===to?ddmm(from):ddmm(from)+" al "+ddmm(to))+"/"+to.slice(0,4));
+  if(conf){doc.setDrawColor(46,180,120);doc.setTextColor(46,160,110);doc.setLineWidth(2);doc.roundedRect(380,76,180,46,6,6);doc.setFontSize(18);doc.setFont("helvetica","bold");doc.text("CONFERIDO",470,98,{align:"center"});doc.setFontSize(8);doc.setFont("helvetica","normal");doc.text("por "+(conf.porNome||"")+" · "+ddmm(keyOf(new Date(conf.em)))+" "+hhmm(conf.em),470,112,{align:"center"});doc.setTextColor(30,20,40)}
+  const rows=[["Entregas registradas (todas)",String((v.n||0)+(v.nr||0)+(v.anul||0))],["Entregas concluidas",String(v.n||0)],["Tentativas no realizadas",String(v.nr||0)],["Entregas canceladas (anuladas)",String(v.anul||0)],
+    ["Valores registrados (cobrado)",pdfG(v.total)],["Comisión de la empresa",pdfG(v.com)],[(v.saldoPer||0)>=0?"Debía a la empresa en el período":"La empresa le debía en el período",pdfG(Math.abs(v.saldoPer||0))],["Liquidado (Pagó este día)",pdfG(v.liq)],["Pagos parciales",pdfG(v.abonos||0)],["Saldo pendiente de la cuenta al conferir",pdfG(v.pend)],["Ocurrencias",String(v.oc||0)+((v.ocAb)?" ("+v.ocAb+" sin resolver)":"")]];
+  pdfTabla(doc,conf?134:86,["Concepto","Valor"],rows,[1]);
+  const H=doc.internal.pageSize.getHeight();doc.setFontSize(8.5);doc.setTextColor(110,100,130);doc.text("Conferido no significa pagado: es la constancia de que la administración revisó este cierre.",32,H-40);
+  pdfFoot(doc);await shareFile(doc.output("blob"),"Cierre_"+nm.split(" ")[0]+"_"+from+(from===to?"":"_al_"+to)+(conf?"_CONFERIDO":"")+".pdf")}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-fech],[data-fck],[data-fcok],[data-fcpdf],[data-fcpdfh]");if(!t||!S.owner)return;
+  if(t.dataset.fech){openFech(t.dataset.fech);return}
+  if(t.dataset.fck){const[u,k]=t.dataset.fck.split("|");openFech(u,k);return}
+  if(t.dataset.fcok){const u=t.dataset.fcok;if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo para confirmar";return}
+    const[from,to]=fcRango(FCK);const D=fcDatos(u,from,to);const doc={from,to,u,por:S.me,porNome:personName(S.me)||"",em:Date.now(),n:D.st.n,nr:D.st.nr,anul:D.anul,total:D.st.total,com:D.st.com,saldoPer:D.st.saldo,liq:D.liq,abonos:D.abonos,pend:D.pend,oc:D.oc,ocAb:D.ocAb};
+    const id=uid();FCONF.set(u,[{...doc,_id:id},...(FCONF.get(u)||[])]);openFech(u);try{await sendW(db.doc("liq/"+u+"/conf/"+id).set(doc));toast("Cierre CONFERIDO")}catch(err){toast("No se guardó.")}return}
+  if(t.dataset.fcpdf){t.disabled=true;try{await fcPdf(t.dataset.fcpdf,null)}finally{t.disabled=false}return}
+  if(t.dataset.fcpdfh){const[u,id]=t.dataset.fcpdfh.split("|");const c=(FCONF.get(u)||[]).find(x=>x._id===id);if(c)await fcPdf(u,c)}});
 /* PDF: se arma en el celular con jsPDF (se baja solo la primera vez que se usa) */
 let PDFLIB=null;
 function loadScript(src){return new Promise((ok,no)=>{const x=document.createElement("script");x.src=src;x.onload=ok;x.onerror=no;document.head.appendChild(x)})}
