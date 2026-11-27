@@ -1337,6 +1337,9 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 .cf-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.cf-grid span{display:grid;font-size:11.5px;color:var(--muted)}.cf-grid b{font-size:15px;color:var(--text)}
 .cf-note{font-size:13px;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px}.cf-note.dif{color:#ff8a8a}.cf-note.pos{color:#ffbe50}.cf-note.ok{color:#3ddc97}
 .cf-ab{display:grid}.cf-ab>div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ent-code{font:600 12px var(--body);color:var(--muted);letter-spacing:.06em;margin-left:6px}
+.anul-sec summary{cursor:pointer;color:var(--muted);font-weight:700;padding:8px 2px}.anul-it{display:grid;gap:3px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;margin-top:6px;opacity:.85}
+.anul-it .anul-h{display:flex;justify-content:space-between;gap:8px}.anul-it s{color:var(--muted)}.anul-it small{color:var(--muted)}
 .dvm-list{display:grid}.dvm-it{display:flex;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left}
 .dvm-it .ic{width:22px;height:22px;color:var(--accent);flex:none}.dvm-it>span:nth-child(2){display:grid;flex:1}.dvm-it b{font-size:16px}.dvm-it small{color:var(--muted);font-size:13px}
 </style>
@@ -1408,7 +1411,7 @@ const LS="caixa_entregas_v1",LSC="caixa_config_v2",LSP="caixa_pagos_v1";
 var retN="",retU="",retT="",cliTel="";
 let chatSel=null,chatDraft="",chatG=[],chatSeen=null,listaTxt="",LL=null,ubicTxt="",sinCliOk=false,builtKey="",raf=0,db=null,cfgRef=null,downloads=null,edit=null,saving=false,tt=null,anotRange=7,rankRange=7,infoMode="semana",mesOff=0,cliFocus=false;
 const subs=new Map(),rank=new Map(),rankTimers=new Map();
-const S={tab:"dia",dia:today(),val:0,prod:0,cant:1,metodo:"efectivo",cliente:"",obs:"",items:new Map(),old:new Map(),oldG:new Map(),oldE:new Map(),gastos:new Map(),priv:new Map(),egastos:new Map(),people:new Map(),pagos:new Map(),
+const S={anul:new Map(),tab:"dia",dia:today(),val:0,prod:0,cant:1,metodo:"efectivo",cliente:"",obs:"",items:new Map(),old:new Map(),oldG:new Map(),oldE:new Map(),gastos:new Map(),priv:new Map(),egastos:new Map(),people:new Map(),pagos:new Map(),
   cmMet:"",pagoTipo:"",asig:"",pasar:false,lote:false,pend:false,mode:"wait",err:"",cfg:{pct:30,por:{}},me:"local",owner:true,filter:"all",askName:false,canWrite:null};
 const main=document.getElementById("main"),layer=document.getElementById("layer");
 
@@ -1427,10 +1430,23 @@ async function addItem(d,u,id){id=id||uid();if(S.mode==="db"&&!S.owner&&isAux(S.
 /* registro de cambios: quién editó o borró una entrega ya registrada (turnos/<uid>/log) */
 const LOGF=[["valor","Valor"],["metodo","Pago"],["cliente","Cliente"],["producto","Producto"],["dia","Día"],["cant","Cantidad"],["obs","Detalle"]];
 function logFmt(f,v){if(v==null||v==="")return"—";if(f==="valor"||f==="producto")return gs(v);if(f==="metodo")return(M[v]&&M[v].n)||v;if(f==="dia")return ddmm(v);return String(v)}
-function writeLog(it,acc,cambios){if(!db||S.mode!=="db"||!it||isCamino(it))return;const l={em:Date.now(),por:S.me,porNome:personName(S.me)||"",acc,ent:it._id,cli:it.cliente||"",dia:it.dia||"",valor:it.valor||0,metodo:it.metodo||""};if(cambios)l.cambios=cambios;
+function writeLog(it,acc,cambios,motivo){if(!db||S.mode!=="db"||!it||isCamino(it))return;const l={em:Date.now(),por:S.me,porNome:personName(S.me)||"",acc,ent:it._id,cli:it.cliente||"",dia:it.dia||"",valor:it.valor||0,metodo:it.metodo||""};if(cambios)l.cambios=cambios;if(motivo)l.motivo=motivo;
   db.collection("turnos/"+it._u+"/log").doc(uid()).set(l).catch(()=>{})}
 async function patchItem(key,p){const it=S.items.get(key);if(!it)return;if(!isCamino(it)){const lv=(f,v)=>["valor","producto","cant"].includes(f)?String(Number(v||0)||(f==="cant"?1:0)):String(v??"").trim();const ch=LOGF.filter(([f])=>f in p&&lv(f,p[f])!==lv(f,it[f])).map(([f])=>({f,a:it[f]??"",b:p[f]??""}));if(ch.length)writeLog(it,"editó",ch)}if(S.mode==="db"&&!S.owner&&isAux(S.me)&&auxHoy(S.me)&&p.estado==="ok"&&!it.quien)p={...p,quien:auxHoy(S.me)};if(S.mode==="db"&&!S.owner&&p.metodo==="anotado"&&!p.conf)p={...p,conf:"pend"};if(db){await colFor(it._u).doc(it._id).update(p)}else{const a=lsAll();if(a[it._id]){Object.assign(a[it._id],p);lsSet(LS,a);loadLocal()}}}
-async function delItem(key){const it=S.items.get(key);if(!it)return;writeLog(it,"borró");if(db){await colFor(it._u).doc(it._id).delete()}else{const a=lsAll();delete a[it._id];lsSet(LS,a);loadLocal()}}
+async function delItem(key,motivo){const it=S.items.get(key);if(!it)return;
+  /* una entrega registrada no se borra: queda ANULADA con el motivo (sale de todas las cuentas, pero queda el registro). Un pedido en camino sí se borra. */
+  if(db&&S.mode==="db"&&!isCamino(it)){const m=String(motivo||"").trim()||"Sin motivo";const a={anulada:true,anulMotivo:m,anulPor:S.me,anulPorNome:personName(S.me)||"",anulEm:Date.now()};
+    writeLog({...it},"anuló",null,m);S.items.delete(key);S.anul.set(key,{...it,...a});render(true);await colFor(it._u).doc(it._id).update(a);return}
+  writeLog(it,"borró");if(db){await colFor(it._u).doc(it._id).delete()}else{const a=lsAll();delete a[it._id];lsSet(LS,a);loadLocal()}}
+function anulBlock(){const l=[...S.anul.entries()].filter(([,d])=>d.dia===S.dia&&(S.owner?(S.filter==="all"||d._u===S.filter):d._u===S.me)).sort((a,b)=>(b[1].anulEm||0)-(a[1].anulEm||0));if(!l.length)return"";
+  return `<details class="anul-sec"><summary>${plural(l.length,"entrega anulada")} ›</summary>${l.map(([k,d])=>`<div class="anul-it"><div class="anul-h"><b>${esc(d.cliente||"Sin cliente")} <small>${entCode(d._id)}</small></b><s class="num">${gs(d.valor)}</s></div>
+    <small>${S.filter==="all"&&S.owner?esc((personName(d._u)||"").split(" ")[0])+" · ":""}${esc((M[d.metodo]&&M[d.metodo].n)||d.metodo||"")} · anulada ${d.anulEm?ddmm(keyOf(new Date(d.anulEm)))+" "+hhmm(d.anulEm):""}${d.anulPorNome?" por "+esc(d.anulPorNome.split(" ")[0]):""}</small>
+    <small>Motivo: <b>${esc(d.anulMotivo||"—")}</b></small>${S.owner&&S.mode==="db"?`<button type="button" class="linkbtn small-link" data-restaurar="${esc(k)}">Restaurar</button>`:""}</div>`).join("")}</details>`}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-restaurar]");if(!t||!S.owner)return;
+  if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo para restaurar";return}
+  try{await restaurarItem(t.dataset.restaurar);toast("Entrega restaurada · vuelve a contar")}catch(err){toast("No se restauró.")}});
+async function restaurarItem(key){const it=S.anul.get(key);if(!it||!db)return;const p={anulada:false,restauradaEm:Date.now(),restauradaPor:S.me};
+  S.anul.delete(key);S.items.set(key,{...it,...p});writeLog({...it},"restauró");render(true);await colFor(it._u).doc(it._id).update(p)}
 const gasCol=u=>db.collection("turnos/"+u+"/gastos");
 const privCol=u=>db.collection("turnos/"+u+"/privado");
 async function addGasto(d,u){if(db){await (d.tipo==="personal"?privCol(S.me):gasCol(u)).doc(uid()).set(d)}else{const a=lsGet(LSG,{});a[uid()]=d;lsSet(LSG,a);loadLocal()}}
@@ -1484,7 +1500,8 @@ function subscribeUser(u){
   const from=addDays(today(),-WINDOW);
   subs.set(u,colFor(u).where("dia",">=",from).limit(1000).onSnapshot({includeMetadataChanges:true},snap=>{
     for(const k of[...S.items.keys()])if(k.startsWith(u+"|"))S.items.delete(k);
-    for(const d of snap.docs)S.items.set(u+"|"+d.id,{...d.data(),_u:u,_id:d.id});
+    for(const k of[...S.anul.keys()])if(k.startsWith(u+"|"))S.anul.delete(k);
+    for(const d of snap.docs){const x=d.data();if(x.anulada)S.anul.set(u+"|"+d.id,{...x,_u:u,_id:d.id});else S.items.set(u+"|"+d.id,{...x,_u:u,_id:d.id})}
     if(u===S.me)setSync(snap.metadata.hasPendingWrites?"Guardando…":snap.metadata.fromCache?"Cargando…":"Sincronizado");render();scheduleRank(u)},e=>{lastErr=(e&&(e.code||e.message))||"error";if(u===S.me)setSync("Sin conexión")}));
   if(u===S.me)privCol(u).where("dia",">=",from).limit(1000).onSnapshot(snap=>{
     S.priv=new Map(snap.docs.map(d=>[u+"|p:"+d.id,{...d.data(),_u:u,_id:d.id,priv:true}]));render()},()=>{});
@@ -1617,7 +1634,7 @@ let auth=null,roles={socios:[]},isRealOwner=false,started=false,regName="",regAu
 const oldLoaded=new Set();
 async function loadMonth(from,to){if(oldLoaded.has(from)||!db)return;oldLoaded.add(from);
   const us=S.owner?[...new Set([S.me,...S.people.keys()])]:[S.me];
-  for(const u of us){try{const q=await colFor(u).where("dia",">=",from).where("dia","<=",to).get();for(const d of q.docs)S.old.set(u+"|"+d.id,{...d.data(),_u:u,_id:d.id});
+  for(const u of us){try{const q=await colFor(u).where("dia",">=",from).where("dia","<=",to).get();for(const d of q.docs){const x=d.data();if(x.anulada)S.anul.set(u+"|"+d.id,{...x,_u:u,_id:d.id});else S.old.set(u+"|"+d.id,{...x,_u:u,_id:d.id})}
     const g=await gasCol(u).where("dia",">=",from).where("dia","<=",to).get();for(const d of g.docs)S.oldG.set(u+"|"+d.id,{...d.data(),_u:u,_id:d.id});
     if(u===S.me){const pv=await privCol(u).where("dia",">=",from).where("dia","<=",to).get();for(const d of pv.docs)S.oldG.set(u+"|p:"+d.id,{...d.data(),_u:u,_id:d.id,priv:true})}}catch(e){}}
   if(S.owner){try{const q=await egCol().where("dia",">=",from).where("dia","<=",to).get();for(const d of q.docs)S.oldE.set(d.id,{...d.data(),_id:d.id})}catch(e){}}
@@ -1873,6 +1890,8 @@ function stats(list){
 function groups(list){const m=new Map();for(const e of list){const k=groupKey(e[1]);if(!m.has(k))m.set(k,[]);m.get(k).push(e)}
   return[...m.entries()].map(([k,l])=>({k,name:groupName(k),list:l,s:stats(l)})).sort((a,b)=>b.s.total-a.s.total)}
 const isCamino=d=>d.estado==="camino";
+/* código corto de cada entrega (sale del identificador que ya tiene; no cambia nada guardado) */
+const entCode=id=>"#"+String(id||"").replace(/[^a-z0-9]/gi,"").slice(-5).toUpperCase();
 const visible=()=>[...new Map([...S.old,...S.items]).entries()].filter(([,d])=>!isCamino(d)&&(S.filter==="all"||d._u===S.filter));
 const caminoList=()=>[...S.items.entries()].filter(([,d])=>isCamino(d)&&(S.filter==="all"||d._u===S.filter)).sort((a,b)=>(a[1].criadoEm||0)-(b[1].criadoEm||0));
 /* pagoTipo: "todo" = el cliente ya pagó todo al comercio y el comercio le paga el delivery al delivery (no se cobra nada) · "prod" = producto ya pagado (se cobra solo el delivery) */
@@ -2586,7 +2605,7 @@ function openBuscar(q){edit=null;layer.innerHTML=`<div class="scrim" data-close>
     <div class="dl-q bus-q">${icSvg("search")}<input id="bus-q" type="search" autocomplete="off" placeholder="Cliente, delivery, nota, monto…" value="${esc(q||"")}"></div><div id="bus-r"></div></div></div>`;
   const i=document.getElementById("bus-q");i.addEventListener("input",()=>busDraw(i.value));busDraw(q||"");setTimeout(()=>i.focus(),60)}
 function busDraw(q){const r=document.getElementById("bus-r");if(!r)return;const n=norm(q).trim();if(n.length<2){r.innerHTML=`<p class="hint" style="margin:0">Escribí al menos 2 letras. Busca en las entregas de los últimos meses cargados, en el equipo, en tus notas y en los clientes fijos.</p>`;return}
-  const num=parseVal(q);const it=allItems().filter(([,d])=>!isCamino(d)&&(norm(d.cliente).includes(n)||norm(d.obs).includes(n)||(num>=1000&&d.valor===num))).sort((a,b)=>(b[1].dia+(b[1].criadoEm||0)>a[1].dia+(a[1].criadoEm||0))?1:-1);
+  const num=parseVal(q);const it=allItems().filter(([,d])=>!isCamino(d)&&(norm(d.cliente).includes(n)||norm(d.obs).includes(n)||(num>=1000&&d.valor===num)||norm(entCode(d._id)).includes(n.replace("#","")))).sort((a,b)=>(b[1].dia+(b[1].criadoEm||0)>a[1].dia+(a[1].criadoEm||0))?1:-1);
   const pe=S.owner?[...S.people.keys()].filter(u=>norm(personName(u)).includes(n)):[];
   const no=[...notas.values()].filter(x=>norm(x.titulo).includes(n)||norm(x.texto).includes(n)).slice(0,8);
   const cf=clisF.filter(c=>norm(c.n).includes(n)).slice(0,8);
@@ -2722,7 +2741,7 @@ function paint(){
     if(builtKey!==key||!document.getElementById("dia-sum")){main.innerHTML=whoBar()+viewDiaShell();builtKey=key}
     const list=listDay(S.dia);
     document.getElementById("dia-sum").innerHTML=viewSummary(list);
-    document.getElementById("dia-list").innerHTML=viewDiaList(list);
+    document.getElementById("dia-list").innerHTML=viewDiaList(list)+anulBlock();
     {loadClima();const cb=document.getElementById("clima-box");if(cb){const h=climaHtml();if(cb.dataset.h!==h){cb.innerHTML=h;cb.dataset.h=h}}}
     {const pb=document.getElementById("pend-box");if(pb)pb.innerHTML=cierreBanner()+pendBanner()}
     {const cb=document.getElementById("cta-box");if(cb)cb.innerHTML=confBox()+cuentasBox()+(dvSimple()?"":miCuentaBox())}
@@ -3718,7 +3737,7 @@ function clientesBlock(list){
   return `<section class="sec"><div class="sec-h"><h2>Mejores clientes</h2><span>${S.mode==="db"&&S.owner?`<button type="button" class="linkbtn small-link" data-agradecer>agradecerles</button>`:"por entregas"}</span></div><div class="list">
     ${top.map((c,i)=>`<div class="rk-row"><span class="rk-pos ${i<3?"top":""}">${i+1}º</span><div class="rk-main"><div class="rk-name"><b>${esc(c.nome)}</b></div><span class="rk-bar"><i style="width:${(c.n/max*100).toFixed(1)}%"></i></span></div>
       <span class="rk-n num">${c.n}<small>${gs(c.total)}</small></span></div>`).join("")}</div></section>`}
-var PANELINI=false;
+var PANELINI=false,DUPSIG="";
 function viewInforme(){
   if(!PANELINI&&S.owner&&S.mode==="db"){PANELINI=true;if(infoMode==="semana")infoMode="panel"}
   if(infoMode==="panel"&&!S.owner)infoMode="semana";
@@ -4135,7 +4154,7 @@ function openExport(){edit=null;const d=new Date();const cur=keyOf(d).slice(0,7)
 async function doExport(ym){const st=document.getElementById("exp-st");const say=t=>{if(st)st.textContent=t};const{from,to}=mesRange(ym);
   say("Juntando datos…");const ids=[...new Set([S.me,...S.people.keys()])];
   const ent=[],gas=[],caj=[],liq={};
-  for(const u of ids){try{const sn=await colFor(u).where("dia",">=",from).where("dia","<=",to).limit(5000).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)ent.push([u+"|"+d.id,{...x,_u:u,_id:d.id}])}}catch(e){for(const e2 of allItems())if(e2[1]._u===u&&e2[1].dia>=from&&e2[1].dia<=to)ent.push(e2)}
+  for(const u of ids){try{const sn=await colFor(u).where("dia",">=",from).where("dia","<=",to).limit(5000).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to&&!x.anulada)ent.push([u+"|"+d.id,{...x,_u:u,_id:d.id}])}}catch(e){for(const e2 of allItems())if(e2[1]._u===u&&e2[1].dia>=from&&e2[1].dia<=to)ent.push(e2)}
     try{const sn=await gasCol(u).where("dia",">=",from).where("dia","<=",to).limit(3000).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)gas.push({...x,_u:u})}}catch(e){}
     try{const sn=await db.collection("turnos/"+u+"/caja").where("dia",">=",from).where("dia","<=",to).limit(60).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)caj.push({...x,_u:u})}}catch(e){}
     try{const sn=await db.collection("liq/"+u+"/dias").where("dia",">=",from).where("dia","<=",to).limit(60).get();for(const d of sn.docs)liq[u+"|"+d.data().dia]=d.data()}catch(e){}
@@ -4171,8 +4190,9 @@ async function openLogs(){edit=null;layer.innerHTML=`<div class="scrim" data-clo
   const nm=u=>(personName(u)||"").split(" ")[0]||"—";
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Registro">${sheetHead(icSvg("clock")+" Registro de cambios")}
     <p class="hint" style="margin:0">Entregas ya registradas que alguien editó o borró (últimos 60 días).</p>
-    <div class="list">${all.length?all.slice(0,300).map(l=>`<div class="log-it ${l.acc==="borró"?"del":""}"><div class="log-h"><b>${esc((l.porNome||"").split(" ")[0]||nm(l.por))}</b> ${l.acc} ${l.por!==l._u?"una entrega de <b>"+esc(nm(l._u))+"</b>":"su entrega"}<small>${ddmm(keyOf(new Date(l.em)))} ${hhmm(l.em)}</small></div>
-      <div class="log-d">${esc(l.cli||"Sin cliente")} · ${l.dia?ddmm(l.dia):""} · ${gs(l.valor)} · ${esc((M[l.metodo]&&M[l.metodo].n)||l.metodo||"")}</div>
+    <div class="list">${all.length?all.slice(0,300).map(l=>`<div class="log-it ${l.acc==="borró"||l.acc==="anuló"?"del":""}"><div class="log-h"><b>${esc((l.porNome||"").split(" ")[0]||nm(l.por))}</b> ${l.acc} ${l.por!==l._u?"una entrega de <b>"+esc(nm(l._u))+"</b>":"su entrega"}<small>${ddmm(keyOf(new Date(l.em)))} ${hhmm(l.em)}</small></div>
+      <div class="log-d">${esc(l.cli||"Sin cliente")} · ${l.dia?ddmm(l.dia):""} · ${gs(l.valor)} · ${esc((M[l.metodo]&&M[l.metodo].n)||l.metodo||"")}${l.ent?" · "+entCode(l.ent):""}</div>
+      ${l.motivo?`<div class="log-c"><span>Motivo</span><b>${esc(l.motivo)}</b></div>`:""}
       ${(l.cambios||[]).map(c=>`<div class="log-c"><span>${esc((LOGF.find(x=>x[0]===c.f)||[0,c.f])[1])}</span><s>${esc(logFmt(c.f,c.a))}</s> → <b>${esc(logFmt(c.f,c.b))}</b></div>`).join("")}</div>`).join("")
       :`<div class="empty">Nadie editó ni borró entregas en los últimos 60 días.</div>`}</div></div></div>`}
 
@@ -4226,7 +4246,7 @@ function destacadoAviso(){if(S.mode!=="db")return;const D=destacados();if(!D.sem
 const sameAux=u=>{if(!isAux(u))return[u];const k=norm((S.people.get(u)||{}).nome||"");if(!k)return[u];return[u,...[...S.people.keys()].filter(x=>x!==u&&isAux(x)&&norm((S.people.get(x)||{}).nome||"")===k)]};
 async function openHist(u){edit=null;const nm=personName(u)||"Delivery";const us=sameAux(u);
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Historial">${sheetHead(icSvg("calendar")+" Historial de "+esc(nm))}<div class="empty">Cargando…</div></div></div>`;
-  let items=[],pag={};for(const x of us){try{const sn=await colFor(x).where("dia",">=","2000-01-01").limit(5000).get();items.push(...sn.docs.map(d=>[x+"|"+d.id,{...d.data(),_u:x,_id:d.id}]).filter(([,d])=>!isCamino(d)))}catch(e){items.push(...allItems().filter(([,d])=>d._u===x&&!isCamino(d)))}
+  let items=[],pag={};for(const x of us){try{const sn=await colFor(x).where("dia",">=","2000-01-01").limit(5000).get();items.push(...sn.docs.map(d=>[x+"|"+d.id,{...d.data(),_u:x,_id:d.id}]).filter(([,d])=>!isCamino(d)&&!d.anulada))}catch(e){items.push(...allItems().filter(([,d])=>d._u===x&&!isCamino(d)))}
     try{const lq=await db.collection("liq/"+x+"/dias").limit(3000).get();for(const d of lq.docs)pag[x+"|"+d.id]=d.data()}catch(e){}}
   for(const[k,p]of S.pagos)if(us.includes(k.split("|")[0]))pag[k]=p;
   const by=new Map();for(const e of items){const dia=e[1].dia;if(!dia)continue;const kk=e[1]._u+"|"+dia;if(!by.has(kk))by.set(kk,[]);by.get(kk).push(e)}
@@ -4316,8 +4336,8 @@ function viewSol(){
   const cl=[...cambios.values()].filter(x=>S.owner?!isBaja(x._u):x._u===S.me).sort((a,b)=>((a.estado==="pendiente")?0:1)-((b.estado==="pendiente")?0:1)||(b.criadoEm||0)-(a.criadoEm||0));
   const fmtE=e=>e?`${gs(e.valor)} · ${(M[e.metodo]||{n:""}).n}${e.cliente?" · "+esc(e.cliente):""}`:"";
   const cCard=x=>{const st=x.estado==="pendiente"?'<span class="pill p-due">Pendiente</span>':x.estado==="aprobado"?'<span class="pill p-cash">Aprobado</span>':'<span class="pill p-muted">Rechazado</span>';
-    return `<div class="sol"><div class="sol-h"><div class="who"><b>${x.tipo==="borrar"?"Borrar entrega":"Cambiar entrega"}</b><small>${S.owner?esc(personName(x._u))+" · ":""}entrega del ${x.antes&&x.antes.dia?ddmm(x.antes.dia):""} · pedido ${ddmm(keyOf(new Date(x.criadoEm)))} ${hhmm(x.criadoEm)}</small></div>${st}</div>
-      <div class="chg"><div><small>Antes</small><b>${fmtE(x.antes)}</b></div>${x.tipo==="borrar"?`<div><small>Después</small><b class="c-due">Se borra</b></div>`:`<div><small>Después</small><b>${fmtE(x.despues)}</b></div>`}</div>
+    return `<div class="sol"><div class="sol-h"><div class="who"><b>${x.tipo==="borrar"?"Anular entrega":"Cambiar entrega"}</b><small>${S.owner?esc(personName(x._u))+" · ":""}entrega del ${x.antes&&x.antes.dia?ddmm(x.antes.dia):""} · pedido ${ddmm(keyOf(new Date(x.criadoEm)))} ${hhmm(x.criadoEm)}</small></div>${st}</div>
+      <div class="chg"><div><small>Antes</small><b>${fmtE(x.antes)}</b></div>${x.tipo==="borrar"?`<div><small>Después</small><b class="c-due">Se anula${x.motivo?"<br><small>Motivo: "+esc(x.motivo)+"</small>":""}</b></div>`:`<div><small>Después</small><b>${fmtE(x.despues)}</b></div>`}</div>
       ${S.owner&&x.estado==="pendiente"?`<div class="sol-act"><button type="button" class="small ok" data-cok="${esc(x._u+"|"+x._id)}">Aprobar</button><button type="button" class="small baja" data-cno="${esc(x._u+"|"+x._id)}">Rechazar</button></div>`:""}</div>`};
   const cPend=cl.filter(x=>x.estado==="pendiente"),cDone=cl.filter(x=>x.estado!=="pendiente").slice(0,10);
   const cambiosHtml=(cPend.length||cDone.length)?`<section class="sec"><div class="sec-h"><h2>${S.owner?"Cambios pedidos en entregas":"Mis pedidos de cambio"}</h2><span>${cPend.length?plural(cPend.length,"pendiente"):""}</span></div>${cPend.map(cCard).join("")}${cDone.map(cCard).join("")}</section>`:"";
@@ -4382,7 +4402,8 @@ const pendingCambio=key=>{const it=S.items.get(key);if(!it)return null;for(const
 function drawSheet(){if(!edit){layer.innerHTML="";return}
   const na=needsApproval(),pc=na&&pendingCambio(edit.key);
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Editar entrega">
-    <h3>${na?"Pedir cambio":"Editar entrega"}</h3>
+    <h3>${na?"Pedir cambio":"Editar entrega"} <small class="ent-code">${entCode((S.items.get(edit.key)||{})._id)}</small></h3>
+    ${(()=>{const it=S.items.get(edit.key)||{};return it.criadoEm?`<small class="hint" style="margin:-6px 0 0">Cargada el ${ddmm(it.dia||keyOf(new Date(it.criadoEm)))} a las ${hhmm(it.criadoEm)}${it._u?" · "+esc((personName(it._u)||"").split(" ")[0]):""}${it.quien?" ("+esc(it.quien)+")":""}</small>`:""})()}
     ${na?`<p class="hint" style="margin:0">${pc?"<b>Ya hay un cambio pendiente</b> para esta entrega. Esperá la respuesta del dueño.":"El dueño tiene que aprobar el cambio antes de que se aplique."}</p>`:""}
     <div class="money"><span>₲</span><input id="e-val" inputmode="numeric" value="${fmtInput(edit.valor)}" aria-label="Monto"></div>
     <div class="methods">${methodBtns("data-emetodo",edit.metodo)}</div>
@@ -4391,14 +4412,18 @@ function drawSheet(){if(!edit){layer.innerHTML="";return}
     <div class="field"><label for="e-cli">Cliente o comercio</label><input id="e-cli" value="${esc(edit.cliente)}"></div>
     <div class="field"><label for="e-obs">Observación</label><input id="e-obs" value="${esc(edit.obs)}"></div>
     <div class="btns"><button class="ghost" data-cancel>Cancelar</button><button class="primary" data-esave ${pc?"disabled":""}>${na?"Pedir cambio":"Guardar"}</button></div>
-    <button class="danger ${edit.armed?"armed":""}" data-edel ${pc?"disabled":""}>${edit.armed?(na?"Tocá de nuevo para pedir que se borre":"Tocá de nuevo para eliminar"):(na?"Pedir que se borre":"Eliminar entrega")}</button>
+    ${edit.armed?`<div class="field"><label for="e-mot">Motivo ${na?"(para el dueño)":"de la anulación"}</label><input id="e-mot" maxlength="120" placeholder="Ej.: se cargó dos veces, el cliente canceló…" value="${esc(edit.mot||"")}"></div>`:""}
+    <button class="danger ${edit.armed?"armed":""}" data-edel ${pc?"disabled":""}>${edit.armed?(na?"Pedir que se anule":"Anular entrega"):(na?"Pedir que se anule":"Anular entrega")}</button>
+    ${edit.armed?`<small class="hint" style="margin:0">La entrega no se borra: queda anulada con el motivo, sale de todas las cuentas y se puede restaurar.</small>`:""}
   </div></div>`}
-async function pedirCambio(key,tipo,despues){const it=S.items.get(key);if(!it)return;
+async function pedirCambio(key,tipo,despues,motivo){const it=S.items.get(key);if(!it)return;
   const antes={valor:it.valor,producto:it.producto||0,metodo:it.metodo,cliente:it.cliente||"",obs:it.obs||"",dia:it.dia};
-  await db.collection("turnos/"+S.me+"/cambios").doc(uid()).set({tipo,entregaId:it._id,antes,despues:despues||null,estado:"pendiente",criadoEm:Date.now()})}
+  await db.collection("turnos/"+S.me+"/cambios").doc(uid()).set({tipo,entregaId:it._id,antes,despues:despues||null,...(motivo?{motivo}:{}),estado:"pendiente",criadoEm:Date.now()})}
 async function resolverCambio(k,ok){const c=cambios.get(k);if(!c)return;
   if(ok){const ref=colFor(c._u).doc(c.entregaId);
-    if(c.tipo==="borrar")await ref.delete();else await ref.update(c.despues)}
+    if(c.tipo==="borrar"){const it=S.items.get(c._u+"|"+c.entregaId);const m="Pedido por "+((personName(c._u)||"").split(" ")[0]||"el delivery")+(c.motivo?": "+c.motivo:"");
+      if(it)await delItem(c._u+"|"+c.entregaId,m);else await ref.update({anulada:true,anulMotivo:m,anulPor:S.me,anulPorNome:personName(S.me)||"",anulEm:Date.now()})}
+    else await ref.update(c.despues)}
   await db.doc("turnos/"+c._u+"/cambios/"+c._id).update({estado:ok?"aprobado":"rechazado",resueltoEm:Date.now()})}
 function openCamino(key){const d=S.items.get(key);if(!d)return;edit=null;
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Pedido en camino">
@@ -4525,6 +4550,11 @@ async function save(camino){
   if(pendNow&&!S.cliente.trim()){S.err="Para saber a quién cobrar, poné el nombre del cliente.";refreshForm();return}
   if(!fx&&!S.lote&&!S.cliente.trim()&&!sinCliOk){sinCliOk=true;S.err="¿Sin nombre de cliente? Así no aparece en Mejores clientes. Escribilo arriba, o tocá Registrar de nuevo para guardar igual.";refreshForm();toast("Falta el cliente · tocá Registrar otra vez para guardar igual");const c=document.getElementById("cli");if(c)c.focus();return}
   sinCliOk=false;
+  /* aviso de posible entrega repetida: mismo delivery, mismo día, mismo cliente y mismo valor en los últimos 20 minutos */
+  if(!fx&&!S.lote&&!camino&&S.cliente.trim()){const wt0=writeTarget();const nc=x=>String(x||"").trim().toLowerCase();const sig=[wt0,S.dia,S.val,nc(S.cliente)].join("|");
+    const rep=[...S.items.values()].find(d=>d._u===wt0&&d.dia===S.dia&&!isCamino(d)&&Number(d.valor)===Number(S.val)&&nc(d.cliente)===nc(S.cliente)&&Date.now()-(d.criadoEm||0)<20*60000);
+    if(rep&&DUPSIG!==sig){DUPSIG=sig;S.err=`¿Repetida? Ya hay una entrega a «${S.cliente.trim()}» de ${gs(S.val)} cargada a las ${hhmm(rep.criadoEm)} (${entCode(rep._id)}). Si es otra entrega, tocá Registrar de nuevo.`;refreshForm();toast("Posible entrega repetida");return}
+    DUPSIG=""}
   const when=S.dia===today()?new Date():new Date(fromKey(S.dia).setHours(12,0,0,0));
   const d={valor:fx?0:S.val,metodo:camino?"efectivo":S.metodo,cliente:S.cliente.trim(),obs:S.obs.trim(),dia:S.dia,criadoEm:when.getTime()};
   if(S.prod)d.producto=S.prod;{const planM=document.getElementById("save")?S.metodo:S.cmMet;if(camino&&planM&&M[planM]&&planM!=="fijo"){d.metPlan=planM;if(planM==="pagado")d.pagoTipo="todo"}}if(S.pagoTipo&&d.metodo!=="pagado"&&!d.pagoTipo)d.pagoTipo=S.pagoTipo;if(!camino&&S.pagoTipo==="todo")d.metodo="pagado";if(camino)d.estado="camino";if(ubicTxt.trim())d.ubic=ubicTxt.trim();if(camino){const li=parseLista(listaTxt);if(li.length)d.lista=li;const r={};if(retN.trim())r.n=retN.trim();if(retU.trim())r.ubic=retU.trim();if(retT.trim())r.tel=retT.trim();if(Object.keys(r).length)d.ret=r;if(cliTel.trim())d.tel=cliTel.trim()}if(fx&&S.cant>1)d.cant=S.cant;if(!fx&&S.lote&&S.cant>1){d.cant=S.cant;d.lote=true;d.vals=LV.slice(0,S.cant)}
@@ -4890,10 +4920,11 @@ layer.addEventListener("click",async e=>{
     const k=edit.key;closeSheet();
     if(needsApproval()){try{await pedirCambio(k,"editar",p);toast("Pedido de cambio enviado al dueño")}catch(err){toast("No se envió.")}return}
     try{await patchItem(k,p);toast("Entrega actualizada")}catch(err){toast("No se guardó.")}}
-  else if(t.hasAttribute("data-edel")){if(!edit.armed){edit.armed=true;drawSheet();return}
+  else if(t.hasAttribute("data-edel")){if(!edit.armed){edit.armed=true;drawSheet();setTimeout(()=>{const x=document.getElementById("e-mot");if(x)x.focus()},50);return}
+    const mi=document.getElementById("e-mot");const mot=(mi&&mi.value||"").trim();if(!mot){toast("Escribí el motivo");if(mi)mi.focus();return}
     const k=edit.key;closeSheet();
-    if(needsApproval()){try{await pedirCambio(k,"borrar",null);toast("Pedido para borrar enviado al dueño")}catch(err){toast("No se envió.")}return}
-    try{await delItem(k);toast("Entrega eliminada")}catch(err){toast("No se eliminó.")}}
+    if(needsApproval()){try{await pedirCambio(k,"borrar",null,mot);toast("Pedido para anular enviado al dueño")}catch(err){toast("No se envió.")}return}
+    try{await delItem(k,mot);toast("Entrega anulada · queda en el registro")}catch(err){toast("No se anuló.")}}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&layer.innerHTML&&!document.getElementById("n-val"))closeSheet()});
 
