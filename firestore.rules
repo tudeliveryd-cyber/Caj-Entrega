@@ -7,6 +7,19 @@ service cloud.firestore {
     function isSocio() { return signedIn() && exists(rolesDoc()) && request.auth.uid in get(rolesDoc()).data.get('socios', []); }
     function isAdmin() { return isOwner() || isSocio(); }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    // Fecha de Paraguay (UTC-3) como texto AAAA-MM-DD, para comparar con el campo "dia"
+    function dstr(t) {
+      return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month()) + '-' + (t.day() < 10 ? '0' : '') + string(t.day());
+    }
+    function pyNow() { return request.time - duration.value(3, 'h'); }
+    // El delivery solo carga días recientes (la app permite hoy y ayer; acá se dan 3 días de margen para lo que se guardó sin señal)
+    function diaReciente(d) {
+      return d is string && d <= dstr(pyNow() + duration.value(1, 'd')) && d >= dstr(pyNow() - duration.value(3, 'd'));
+    }
+    // Día ya liquidado por el dueño: el delivery ya no puede agregar nada
+    function liquidado(uid, d) { return exists(/databases/$(database)/documents/liq/$(uid)/dias/$(d)); }
+    // Campos del perfil que solo cambia el dueño
+    function camposDueno() { return ['aprobado', 'baja', 'aux', 'sinApp', 'fusionado', 'pct', 'aprobadoEm']; }
     function approved(uid) {
       let p = get(/databases/$(database)/documents/turnos/$(uid)).data;
       return p.get('aprobado', false) == true && p.get('baja', false) != true;
@@ -16,13 +29,14 @@ service cloud.firestore {
     match /turnos/{uid} {
       allow read: if isAdmin() || isMe(uid);
       allow create: if isAdmin() || (isMe(uid) && request.resource.data.get('aprobado', false) == false && request.resource.data.get('baja', false) == false);
-      allow update: if isAdmin() || (isMe(uid) && request.resource.data.get('aprobado', false) == resource.data.get('aprobado', false) && request.resource.data.get('baja', false) == resource.data.get('baja', false));
+      allow update: if isAdmin() || (isMe(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDueno()));
       allow delete: if isOwner();
       match /privado/{id} { allow read, write: if isMe(uid) && (isAdmin() || approved(uid)); }
       match /entregas/{id} {
         allow read: if isAdmin() || isMe(uid);
-        allow create: if isAdmin() || (isMe(uid) && approved(uid));
-        allow update, delete: if isAdmin() || (isMe(uid) && approved(uid) && resource.data.get('estado', '') == 'camino');
+        allow create: if isAdmin() || (isMe(uid) && approved(uid) && diaReciente(request.resource.data.get('dia', '')) && !liquidado(uid, request.resource.data.get('dia', '')));
+        allow update: if isAdmin() || (isMe(uid) && approved(uid) && resource.data.get('estado', '') == 'camino' && diaReciente(request.resource.data.get('dia', '')) && !liquidado(uid, request.resource.data.get('dia', '')));
+        allow delete: if isAdmin() || (isMe(uid) && approved(uid) && resource.data.get('estado', '') == 'camino');
       }
       match /{sub}/{id} {
         allow read: if sub != 'privado' && (isAdmin() || isMe(uid));
@@ -30,9 +44,13 @@ service cloud.firestore {
       }
     }
     match /liq/{uid}/{rest=**} { allow read: if isAdmin() || isMe(uid); allow write: if isAdmin(); }
+    // Ranking: las cantidades y los puntos los calcula solo la app del dueño a partir de las entregas reales.
+    // El delivery solo puede cambiar su nombre, su foto y sus mensajes de radio.
     match /ranking/{uid} {
       allow read: if isAdmin() || (signedIn() && approved(request.auth.uid));
-      allow write: if isAdmin() || (isMe(uid) && approved(uid));
+      allow write: if isAdmin();
+      allow create: if isMe(uid) && approved(uid) && request.resource.data.keys().hasOnly(['nome', 'foto', 'radio']);
+      allow update: if isMe(uid) && approved(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'foto', 'radio']);
     }
     match /empresa/{rest=**} { allow read, write: if isAdmin(); }
   }

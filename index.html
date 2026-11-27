@@ -1313,6 +1313,21 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 .rgd-copy{display:flex;align-items:center;justify-content:center;gap:8px}.rgd-copy .ic{width:18px;height:18px}
 .inv-link{font-size:13px;word-break:break-all;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
 .inv-wa{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:#25d366!important;color:#fff!important}.inv-wa .ic{width:18px;height:18px}
+.pn{display:grid;gap:14px}.pn-team{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+.pn-team>div{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:12px;display:grid;gap:2px;text-align:center}.pn-team b{font-size:24px}.pn-team span{font-size:12px;color:var(--muted)}
+.pn-sec{display:grid;gap:8px}.pn-sec h3{margin:6px 2px 0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pn-al{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:14px;background:var(--surface);color:var(--text);font:inherit;padding:12px 14px}
+.pn-al.due{border-left-color:#ffbe50}.pn-al.cash{border-left-color:#3ddc97}.pn-al>b{font-size:22px;min-width:28px}.pn-al>span:nth-child(2){flex:1;font-size:14.5px;line-height:1.3}
+.pn-ok{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--line);color:var(--muted)}.pn-ok .ic{width:20px;height:20px;color:#3ddc97}
+.pn-cards{display:grid;gap:10px}.pn-card{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:14px 16px;display:grid;gap:10px;box-shadow:var(--shadow)}
+.pn-h{display:flex;justify-content:space-between;align-items:baseline}.pn-h b{font-size:17px}.pn-h small{color:var(--muted)}
+.pn-big{display:flex;align-items:baseline;gap:10px}.pn-big>b{font-size:34px;line-height:1}.pn-big span{color:var(--muted)}
+.pn-rows{display:grid;gap:6px}.pn-rows>div{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}.pn-rows span{color:var(--muted)}.pn-res{border-top:1px dashed var(--line);padding-top:6px}.pn-res span{color:var(--text)!important;font-weight:700}.pn-res b{font-size:18px}
+.pn-vs{color:var(--muted);font-size:12.5px}.pn-d{font-size:12px;font-weight:700;margin-left:4px}.pn-d.up{color:#3ddc97}.pn-d.down{color:#ff6b6b}
+.pn-tab{display:grid;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.pn-tr{display:grid;grid-template-columns:minmax(0,1.6fr) .6fr 1fr 1fr;gap:6px;align-items:center;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:right;font-size:13.5px}
+.pn-tr>:first-child{text-align:left}.pn-th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pn-nm{display:grid;min-width:0}.pn-nm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pn-nm small{color:var(--muted);font-size:11.5px}
+.seg.seg4{grid-template-columns:repeat(4,minmax(0,1fr))}.seg.seg4 button{padding:9px 4px}
 .dvm-list{display:grid}.dvm-it{display:flex;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left}
 .dvm-it .ic{width:22px;height:22px;color:var(--accent);flex:none}.dvm-it>span:nth-child(2){display:grid;flex:1}.dvm-it b{font-size:16px}.dvm-it small{color:var(--muted);font-size:13px}
 </style>
@@ -1436,7 +1451,7 @@ async function unPago(u,dia){S.pagos.delete(u+"|"+dia);if(db)await db.doc("liq/"
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{checkAutoInicio();heartbeat(true)}catch(e){}},800);const el=document.getElementById("clock");if(el&&!document.hidden){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}});
 window.addEventListener("scroll",()=>{document.body.classList.toggle("compact",window.scrollY>40)},{passive:true});
 /* aviso de versión nueva: compara con version.txt publicado junto con la app */
-const APPV="225";
+const APPV="226";
 function checkVersion(){try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=(v||"").trim();if(!v||v===APPV)return;
   if(document.getElementById("upd-banner"))return;const b=document.createElement("div");b.id="upd-banner";b.className="net-banner upd";
   b.innerHTML=`✨ Hay una versión nueva de la app. <button type="button" class="linkbtn" style="color:#fff">Actualizar ahora</button>`;
@@ -1581,6 +1596,9 @@ async function syncRank(u){
   if(cur&&!!cur.nop===nop&&sk(cur.dias||{})===sk(dias)&&(cur.nome||"")===nome&&sk(cur.pd||{})===sk(pd)&&JSON.stringify(cur.cier||[])===JSON.stringify(cier)&&JSON.stringify(cur.mt||[])===JSON.stringify(mt))return;
   if(!cur&&!Object.keys(dias).length&&!nome)return;
   const doc={nome,dias,pd,cier,mt,nop,atualizado:Date.now()};rank.set(u,{...(cur||{}),...doc});
+  /* seguridad: cantidades y puntos del ranking los guarda solo la app del dueño (las reglas de Firebase no dejan al delivery);
+     en el celular del delivery su propia fila se calcula acá con sus entregas reales */
+  if(!S.owner){try{render()}catch(e){}return}
   try{await db.doc("ranking/"+u).set(doc,{mergeFields:["nome","dias","pd","cier","mt","nop","atualizado"]})}catch(e){}
 }
 
@@ -1820,7 +1838,7 @@ function startData(me){setTimeout(()=>{try{subNotas()}catch(e){}},400);
     cfgRef.onSnapshot(s=>{if(s.exists){const d=s.data();S.cfg={pct:d.pct||30,por:d.por||{}};lsSet(LSC,S.cfg)}cfgOk=true;pctSync();render(true)},()=>{})}
   subscribeUser(me);
   if(S.owner)egCol().where("dia",">=",addDays(today(),-WINDOW)).limit(1000).onSnapshot(snap=>{S.egastos=new Map(snap.docs.map(d=>[d.id,{...d.data(),_id:d.id}]));render()},()=>{});
-  db.collection("ranking").limit(200).onSnapshot(snap=>{rank.clear();msgDia=null;metaDia=0;const hadG=chatG.length;chatG=[];for(const d of snap.docs){if(d.id==="_mensaje"){msgDia=d.data();continue}if(d.id==="_meta"){metaDia=Number(d.data().n)||0;continue}if(d.id==="_puntos"){ptsCfg=d.data();continue}if(d.id==="_clientes"){clisF=Array.isArray(d.data().list)?d.data().list:[];if(document.getElementById("cf-list"))drawClientesF();continue}if(d.id==="_chat"){chatG=(d.data().msgs||[]);continue}if(d.id==="_qrEmp"){QREMP=d.data();continue}if(d.id==="_cumples"){cumpleL=Array.isArray(d.data().list)?d.data().list:[];continue}rank.set(d.id,d.data())}if(!snap.docs.some(d=>d.id==="_puntos"))ptsCfg=null;render();{const sig=JSON.stringify(msgDia)+"|"+metaDia+"|"+JSON.stringify(cumpleL)+"|"+JSON.stringify(destacados());if(S.tab==="dia"&&sig!==window.__msgSig){window.__msgSig=sig;render(true)}}if(chatG.length!==hadG){chatNotify();render()}if(S.tab==="rank")render(true);radioCheck();cumpleAviso();destacadoAviso()},()=>{});
+  db.collection("ranking").limit(200).onSnapshot(snap=>{if(!S.owner)setTimeout(()=>syncRank(S.me),50);rank.clear();msgDia=null;metaDia=0;const hadG=chatG.length;chatG=[];for(const d of snap.docs){if(d.id==="_mensaje"){msgDia=d.data();continue}if(d.id==="_meta"){metaDia=Number(d.data().n)||0;continue}if(d.id==="_puntos"){ptsCfg=d.data();continue}if(d.id==="_clientes"){clisF=Array.isArray(d.data().list)?d.data().list:[];if(document.getElementById("cf-list"))drawClientesF();continue}if(d.id==="_chat"){chatG=(d.data().msgs||[]);continue}if(d.id==="_qrEmp"){QREMP=d.data();continue}if(d.id==="_cumples"){cumpleL=Array.isArray(d.data().list)?d.data().list:[];continue}rank.set(d.id,d.data())}if(!snap.docs.some(d=>d.id==="_puntos"))ptsCfg=null;render();{const sig=JSON.stringify(msgDia)+"|"+metaDia+"|"+JSON.stringify(cumpleL)+"|"+JSON.stringify(destacados());if(S.tab==="dia"&&sig!==window.__msgSig){window.__msgSig=sig;render(true)}}if(chatG.length!==hadG){chatNotify();render()}if(S.tab==="rank")render(true);radioCheck();cumpleAviso();destacadoAviso()},()=>{});
   if(S.owner){let first=true;db.collection("turnos").limit(200).onSnapshot(snap=>{const chg=(!first&&typeof snap.docChanges==="function")?new Set(snap.docChanges().map(c=>c.doc.id)):null;for(const d of snap.docs){const prev=S.people.get(d.id),nd=d.data();
     if(!first&&d.id!==S.me&&nd.cierre&&nd.cierre.dia===today()&&!(prev&&prev.cierre&&prev.cierre.em===nd.cierre.em))toast("🏁 "+(nd.nome||"Un delivery")+" cerró su día");
     if(!first&&d.id!==S.me&&nd.inicio&&nd.inicio.dia===today()&&!(prev&&prev.inicio&&prev.inicio.em===nd.inicio.em))toast("▶️ "+(nd.nome||"Un delivery")+" empezó a trabajar");
@@ -3691,10 +3709,74 @@ function clientesBlock(list){
   return `<section class="sec"><div class="sec-h"><h2>Mejores clientes</h2><span>${S.mode==="db"&&S.owner?`<button type="button" class="linkbtn small-link" data-agradecer>agradecerles</button>`:"por entregas"}</span></div><div class="list">
     ${top.map((c,i)=>`<div class="rk-row"><span class="rk-pos ${i<3?"top":""}">${i+1}º</span><div class="rk-main"><div class="rk-name"><b>${esc(c.nome)}</b></div><span class="rk-bar"><i style="width:${(c.n/max*100).toFixed(1)}%"></i></span></div>
       <span class="rk-n num">${c.n}<small>${gs(c.total)}</small></span></div>`).join("")}</div></section>`}
+var PANELINI=false;
 function viewInforme(){
-  const seg=`<div class="seg" role="group" aria-label="Informe">${[["semana","Semana"],["mes","Mes"],["rango","Personalizado"]].map(([k,l])=>`<button type="button" data-info="${k}" aria-pressed="${infoMode===k}">${l}</button>`).join("")}</div>`;
-  return seg+(S.mode==="db"&&S.owner?`<div class="info-tools"><button type="button" class="nt-open" data-export>${icSvg("chart")} Exportar Excel</button><button type="button" class="nt-open" data-extracto>${icSvg("clipboard")} Extracto cliente fijo</button><button type="button" class="nt-open" data-logs>${icSvg("clock")} Registro de cambios</button></div>`:"")+(infoMode==="semana"?viewSemana():infoMode==="rango"?viewRango():viewMes());
+  if(!PANELINI&&S.owner&&S.mode==="db"){PANELINI=true;if(infoMode==="semana")infoMode="panel"}
+  if(infoMode==="panel"&&!S.owner)infoMode="semana";
+  const seg=`<div class="seg${S.owner?" seg4":""}" role="group" aria-label="Informe">${[...(S.owner?[["panel","Panel"]]:[]),["semana","Semana"],["mes","Mes"],["rango",S.owner?"Período":"Personalizado"]].map(([k,l])=>`<button type="button" data-info="${k}" aria-pressed="${infoMode===k}">${l}</button>`).join("")}</div>`;
+  return seg+(S.mode==="db"&&S.owner?`<div class="info-tools"><button type="button" class="nt-open" data-export>${icSvg("chart")} Exportar Excel</button><button type="button" class="nt-open" data-extracto>${icSvg("clipboard")} Extracto cliente fijo</button><button type="button" class="nt-open" data-logs>${icSvg("clock")} Registro de cambios</button></div>`:"")+(infoMode==="panel"?viewPanel():infoMode==="semana"?viewSemana():infoMode==="rango"?viewRango():viewMes());
 }
+/* ===== Panel del dueño: resumen de toda la empresa (solo lectura; usa los mismos cálculos de siempre) ===== */
+const allRange=(a,b)=>[...new Map([...S.old,...S.items]).entries()].filter(([,d])=>!isCamino(d)&&d.dia>=a&&d.dia<=b);
+function pnPeriodos(){const t=today(),d=fromKey(t);
+  const lun=weekStart(t),nd=Math.round((fromKey(t)-fromKey(lun))/864e5);
+  const m1=t.slice(0,8)+"01",pm1=keyOf(new Date(d.getFullYear(),d.getMonth()-1,1)),pmFin=keyOf(new Date(d.getFullYear(),d.getMonth(),0));
+  const pmT=(()=>{const x=keyOf(new Date(d.getFullYear(),d.getMonth()-1,d.getDate()));return x>pmFin?pmFin:x})();
+  return[{k:"Hoy",from:t,to:t,pf:addDays(t,-1),pt:addDays(t,-1),vs:"ayer"},
+    {k:"Esta semana",from:lun,to:t,pf:addDays(lun,-7),pt:addDays(lun,-7+nd),vs:"semana pasada"},
+    {k:"Este mes",from:m1,to:t,pf:pm1,pt:pmT,vs:"mes pasado"}]}
+function pnDelta(a,b){if(!b)return"";const p=Math.round((a-b)*100/b);return `<span class="pn-d ${p>0?"up":p<0?"down":""}">${p>0?"▲":p<0?"▼":"="} ${Math.abs(p)}%</span>`}
+function viewPanel(){const t=today();const P=pnPeriodos();
+  {const pf=P[2].pf;if(S.mode==="db"&&pf<addDays(t,-WINDOW+1)&&!PNLOAD[pf]){PNLOAD[pf]=1;loadMonth(pf,P[2].pt)}}
+  const card=x=>{const s=stats(allRange(x.from,x.to)),b=stats(allRange(x.pf,x.pt));const eg=egStats(egRange(x.from,x.to)).total;
+    return `<div class="pn-card"><div class="pn-h"><b>${x.k}</b><small>${x.from===x.to?ddmm(x.from):ddmm(x.from)+" al "+ddmm(x.to)}</small></div>
+      <div class="pn-big"><b class="num">${s.n}</b><span>entregas ${pnDelta(s.n,b.n)}</span></div>
+      <div class="pn-rows"><div><span>Movimiento (total cobrado)</span><b class="num">${gs(s.total)}</b></div>
+      <div><span>Comisiones de la empresa</span><b class="num">${gs(s.com)}</b></div>
+      ${eg?`<div><span>Gastos de la empresa</span><b class="num c-due">− ${gs(eg)}</b></div>`:""}
+      <div class="pn-res"><span>Resultado de la empresa</span><b class="num c-cash">${gs(s.com-eg)}</b></div></div>
+      <small class="pn-vs">Comparado con ${x.vs}: ${b.n} entregas · ${gs(b.total)}</small></div>`};
+  const gente=activos().filter(u=>u!==S.me&&!String(u).startsWith("_"));
+  const hoyL=allRange(t,t);const conHoy=new Set(hoyL.map(([,d])=>d._u));
+  const turno=gente.filter(u=>{try{return enTurno(u)}catch(e){return false}});
+  const sinCerrar=gente.filter(u=>conHoy.has(u)&&!cajaCerradaDe(u,t));
+  const ayer=addDays(t,-1);const conAyer=new Set(allRange(ayer,ayer).map(([,d])=>d._u));
+  const sinCerrarAyer=gente.filter(u=>conAyer.has(u)&&!cajaCerradaDe(u,ayer));
+  const cts=gente.map(u=>({u,c:cuentaDe(u)}));const deben=cts.filter(x=>x.c.saldo>0).sort((a,b)=>b.c.saldo-a.c.saldo),debe=cts.filter(x=>x.c.saldo<0);
+  const totDeben=deben.reduce((a,x)=>a+x.c.saldo,0),totDebe=debe.reduce((a,x)=>a-x.c.saldo,0);
+  const diasAb=cts.reduce((a,x)=>a+x.c.dias.length,0);
+  const anotPend=[...S.items.values()].filter(d=>d.conf==="pend"&&!isCamino(d)).length;
+  const camPend=[...cambios.values()].filter(x=>x.estado==="pendiente"&&!isBaja(x._u)).length;
+  const solPend=[...sols.values()].filter(x=>x.estado==="pendiente"&&!isBaja(x._u)).length;
+  const caminoN=[...S.items.values()].filter(d=>isCamino(d)&&d.dia===t).length;
+  const al=(n,txt,act,cls)=>n?`<button type="button" class="pn-al ${cls||""}" ${act}><b class="num">${n}</b><span>${txt}</span><span class="caja-go">›</span></button>`:"";
+  const alertas=al(deben.length,`${deben.length===1?"delivery debe":"deliverys deben"} a la empresa · ${gs(totDeben)}`,'data-pngo="cuentas"',"due")+
+    al(sinCerrar.length,`${sinCerrar.length===1?"no cerró":"no cerraron"} la caja de hoy: ${sinCerrar.map(u=>esc((personName(u)||"").split(" ")[0])).join(", ")}`,'data-pngo="equipo"')+
+    al(sinCerrarAyer.length,`${sinCerrarAyer.length===1?"no cerró":"no cerraron"} la caja de ayer: ${sinCerrarAyer.map(u=>esc((personName(u)||"").split(" ")[0])).join(", ")}`,'data-pngo="equipo"',"due")+
+    al(diasAb,`${diasAb===1?"día sin liquidar":"días sin liquidar"} (en las cuentas)`,'data-pngo="cuentas"')+
+    al(anotPend,`${anotPend===1?"anotado por confirmar":"anotados por confirmar"}`,'data-pngo="anotados"')+
+    al(camPend+solPend,`${camPend+solPend===1?"pedido pendiente":"pedidos pendientes"} (cambios y solicitudes)`,'data-pngo="sol"')+
+    al(debe.length,`${debe.length===1?"delivery al que":"deliverys a los que"} la empresa le debe · ${gs(totDebe)}`,'data-pngo="cuentas"',"cash");
+  /* desempeño del mes por delivery */
+  const M=P[2];const cur=groups(allRange(M.from,M.to)),prev=new Map(groups(allRange(M.pf,M.pt)).map(g=>[g.k,g.s.n]));
+  const fil=cur.filter(g=>g.s.n).sort((a,b)=>b.s.n-a.s.n);
+  const dt=g=>new Set(g.list.map(([,d])=>d.dia)).size;
+  return `<div class="pn">
+    <div class="pn-team"><div><b class="num">${conHoy.size}</b><span>trabajaron hoy</span></div><div><b class="num">${turno.length}</b><span>en turno ahora</span></div><div><b class="num">${gente.length}</b><span>en el equipo</span></div>${caminoN?`<div><b class="num">${caminoN}</b><span>en camino</span></div>`:""}</div>
+    <section class="pn-sec"><h3>Para revisar</h3>${alertas||`<div class="pn-ok">${icSvg("check")} Todo al día: no hay cajas abiertas, deudas ni pedidos pendientes.</div>`}</section>
+    <div class="pn-cards">${P.map(card).join("")}</div>
+    ${fil.length?`<section class="pn-sec"><h3>Desempeño del mes</h3><div class="pn-tab"><div class="pn-tr pn-th"><span>Delivery</span><span>Entregas</span><span>Total</span><span>Comisión</span></div>
+      ${fil.map((g,i)=>{const pv=prev.get(g.k)||0;const dts=dt(g);return `<button type="button" class="pn-tr" ${String(g.k).startsWith("n:")?"":`data-pnver="${esc(g.k)}"`}><span class="pn-nm"><b>${i+1}. ${esc(g.name)}</b><small>${plural(dts,"día")} · ${dts?Math.round(g.s.n/dts*10)/10:0} por día ${pnDelta(g.s.n,pv)}</small></span><b class="num">${g.s.n}</b><span class="num">${gs(g.s.total)}</span><span class="num">${gs(g.s.com)}</span></button>`}).join("")}</div>
+      <small class="hint">La flecha compara con los mismos días del mes pasado. Tocá un nombre para ver su día.</small></section>`:""}
+  </div>`}
+var PNLOAD={};
+function cajaCerradaDe(u,dia){const c=cajas.get(u+"|"+dia);if(c&&c.cierraEm)return true;const p=S.people.get(u)||{};return !!(p.cierre&&p.cierre.dia===dia)||!!pagoOf(u,dia)}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pngo],[data-pnver]");if(!t||!S.owner)return;
+  if(t.dataset.pnver){S.filter=t.dataset.pnver;S.tab="dia";render(true);window.scrollTo(0,0);return}
+  const g=t.dataset.pngo;if(g==="cuentas"){edit=null;const h=cuentasBox();layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Cuentas">${sheetHead("Cuentas de los deliverys")}${h||'<div class="empty">Todas las cuentas están al día.</div>'}</div></div>`}
+  else if(g==="equipo"){if(typeof openEquipo==="function")openEquipo()}
+  else if(g==="anotados"){S.tab="anotados";render(true)}
+  else if(g==="sol"){S.tab="sol";render(true)}});
 /* gráficos del informe: entregas por hora y tipo de pago (solo lectura de los datos ya cargados) */
 /* avatar con iniciales (sin fotos): color fijo por nombre */
 function avatarHtml(n,u){const ft=u&&rank.get(u)&&rank.get(u).foto;if(ft&&/^data:image\//.test(ft))return `<img class="av av-img" src="${ft}" alt="" aria-hidden="true">`;n=String(n||"").trim();const p=n.replace(/[^\p{L}\s]/gu," ").split(/\s+/).filter(Boolean);const ini=((p[0]||"?")[0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase();
@@ -4828,6 +4910,92 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
 </script>
 
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
-<script src="https://araujotechsistemas.com/licencia.js" data-cliente="tu-delivery"></script>
+<!-- Licencia Araújo Tech: copia interna (no se carga código de otro sitio; el estado se sigue leyendo del admin) -->
+<script data-cliente="tu-delivery">
+/* Araújo Tech · verificação de licença
+   Uso: <script src="https://araujotechsistemas.com/licencia.js" data-cliente="codigo-do-cliente"><\/script>
+   Opcional: data-publico="1" nas páginas que o público vê (mostra um aviso neutro, sem falar de pagamento).
+   Se o admin marcar o cliente como suspenso, o sistema fica bloqueado. Ao reativar, libera sozinho. */
+(function () {
+  var me = document.currentScript;
+  if (!me) return;
+  var id = (me.getAttribute('data-cliente') || '').trim();
+  if (!id) return;
+  var publico = me.getAttribute('data-publico') === '1';
+  var KEY = 'AIzaSyBCz2X9BOgO4UZKaXppxlGbiN59qBvUR_U';
+  var URL = 'https://firestore.googleapis.com/v1/projects/araujotech-catalogos/databases/(default)/documents/licencias/' + encodeURIComponent(id) + '?key=' + KEY;
+  var CK = 'atlic_' + id;
+  var pt = /^pt/i.test(navigator.language || '');
+  var WA = '595982086171';
+  var box = null;
+
+  function txt(es, ptx) { return pt ? ptx : es; }
+
+  function show(name) {
+    if (box) return;
+    var css = document.createElement('style');
+    css.textContent = '#atlic{position:fixed;inset:0;z-index:2147483647;background:rgba(18,8,34,.96);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
+      '#atlic .c{background:#fff;color:#1A1222;border-radius:20px;max-width:420px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.4)}' +
+      '#atlic .i{width:56px;height:56px;border-radius:50%;background:#F3ECFB;color:#8A12D6;display:grid;place-items:center;margin:0 auto 14px}' +
+      '#atlic h2{margin:0 0 8px;font-size:21px}#atlic p{margin:0 0 18px;font-size:15px;line-height:1.5;color:#5F566B}' +
+      '#atlic a{display:inline-flex;align-items:center;gap:8px;background:#8A12D6;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px;font-size:15px}' +
+      '#atlic small{display:block;margin-top:16px;font-size:12px;color:#8a8196}';
+    document.head.appendChild(css);
+    box = document.createElement('div');
+    box.id = 'atlic';
+    var lock = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+    var msg = encodeURIComponent(txt('Hola, quiero reactivar mi sistema', 'Olá, quero reativar meu sistema') + (name ? ' (' + name + ')' : ''));
+    box.innerHTML = publico
+      ? '<div class="c"><div class="i">' + lock + '</div><h2>' + txt('No disponible por el momento', 'Indisponível no momento') + '</h2><p>' + txt('Este sistema está temporalmente fuera de servicio. Volvé a intentar más tarde.', 'Este sistema está temporariamente fora do ar. Tente novamente mais tarde.') + '</p><small>Araújo Tech Sistemas</small></div>'
+      : '<div class="c"><div class="i">' + lock + '</div><h2>' + txt('Sistema suspendido', 'Sistema suspenso') + '</h2><p>' + txt('El acceso está pausado por falta de pago. Para reactivarlo, comunicate con Araújo Tech. Tus datos están guardados.', 'O acesso está pausado por falta de pagamento. Para reativar, fale com a Araújo Tech. Seus dados estão guardados.') + '</p><a href="https://wa.me/' + WA + '?text=' + msg + '" target="_blank" rel="noopener">WhatsApp 0982 086 171</a><small>Araújo Tech Sistemas</small></div>';
+    (document.body || document.documentElement).appendChild(box);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (e) {}
+  }
+  function hide() {
+    if (!box) return;
+    box.remove(); box = null;
+    try { document.documentElement.style.overflow = ''; } catch (e) {}
+  }
+  function apply(st, name) { if (st === 'suspenso') show(name); else hide(); }
+  // Plan y funciones (Agenda): el sistema escucha el evento 'atlic' y aplica lo que el admin activó
+  function fv(v) {
+    if (!v) return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('integerValue' in v) return +v.integerValue;
+    if ('doubleValue' in v) return v.doubleValue;
+    if ('mapValue' in v) { var o = {}, f = v.mapValue.fields || {}; for (var k in f) o[k] = fv(f[k]); return o; }
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(fv);
+    return null;
+  }
+  function emit(p) {
+    if (!p || !p.plan) return;
+    window.ATLIC = p;
+    try { window.dispatchEvent(new CustomEvent('atlic', { detail: p })); } catch (e) {}
+  }
+
+  // estado guardado: bloqueia mesmo sem internet
+  try { var c = JSON.parse(localStorage.getItem(CK) || 'null'); if (c && c.s) apply(c.s, c.n); if (c && c.p) emit(c.p); } catch (e) {}
+
+  function check() {
+    fetch(URL, { cache: 'no-store' }).then(function (r) {
+      if (r.status === 404) return { fields: {} };
+      return r.ok ? r.json() : null;
+    }).then(function (d) {
+      if (!d) return;
+      var f = d.fields || {};
+      var st = f.status && f.status.stringValue || 'activo';
+      var nm = f.name && f.name.stringValue || '';
+      var pl = f.plan ? { plan: fv(f.plan), pros: f.pros ? fv(f.pros) : null, feats: f.feats ? fv(f.feats) : {} } : null;
+      try { localStorage.setItem(CK, JSON.stringify({ s: st, n: nm, p: pl, t: Date.now() })); } catch (e) {}
+      apply(st, nm);
+      emit(pl);
+    }).catch(function () {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+  setInterval(check, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+})();
+</script>
 </body>
 </html>
