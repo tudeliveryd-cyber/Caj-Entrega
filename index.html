@@ -1363,6 +1363,10 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 .fc-rows{display:grid;border:1px solid var(--line);border-radius:14px;overflow:hidden}.fc-rows>div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}.fc-rows>div:last-child{border-bottom:0}.fc-rows span{color:var(--muted)}
 .fc-sello{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:2px solid #3ddc97;background:rgba(61,220,151,.08)}.fc-sello .ic{width:24px;height:24px;color:#3ddc97}.fc-sello span{display:grid}.fc-sello b{letter-spacing:.12em;color:#3ddc97}.fc-sello small{color:var(--muted)}
 .cf-ab>div button{flex:none}
+.ib-open{display:flex;align-items:center;justify-content:center;gap:8px}.ib-open .ic{width:18px;height:18px}
+.ib{gap:10px}.ib-c{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:12px 14px;display:grid;gap:6px}.ib-c>small{color:var(--muted);font-size:12px}
+.ib-bars{display:grid;gap:4px}.ib-r{display:grid;grid-template-columns:84px 1fr 42px;align-items:center;gap:8px;font-size:13px}.ib-r b{text-align:right}.ib-r small{grid-column:1/-1;color:var(--muted);font-size:11px;margin-top:-4px}
+.dup-p{display:grid;gap:4px;border:1px dashed var(--line);border-radius:12px;padding:8px}.dup-p small{color:var(--muted)}
 .dvm-list{display:grid}.dvm-it{display:flex;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left}
 .dvm-it .ic{width:22px;height:22px;color:var(--accent);flex:none}.dvm-it>span:nth-child(2){display:grid;flex:1}.dvm-it b{font-size:16px}.dvm-it small{color:var(--muted);font-size:13px}
 </style>
@@ -1502,7 +1506,7 @@ async function unPago(u,dia){S.pagos.delete(u+"|"+dia);if(db)await db.doc("liq/"
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{checkAutoInicio();heartbeat(true)}catch(e){}},800);const el=document.getElementById("clock");if(el&&!document.hidden){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}});
 window.addEventListener("scroll",()=>{document.body.classList.toggle("compact",window.scrollY>40)},{passive:true});
 /* aviso de versión nueva: compara con version.txt publicado junto con la app */
-const APPV="227";
+const APPV="228";
 function checkVersion(){try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=(v||"").trim();if(!v||v===APPV)return;
   if(document.getElementById("upd-banner"))return;const b=document.createElement("div");b.id="upd-banner";b.className="net-banner upd";
   b.innerHTML=`✨ Hay una versión nueva de la app. <button type="button" class="linkbtn" style="color:#fff">Actualizar ahora</button>`;
@@ -1569,7 +1573,7 @@ function premiosL(){const l=ptsCfg&&Array.isArray(ptsCfg.premios)&&ptsCfg.premio
 function ptsIni(){const c=ptsCfg&&ptsCfg.inicio;return c&&c<PTS_INI?c:PTS_INI}
 function sinPuntos(u){return roles.socios.includes(u)||(u===S.me&&isRealOwner)}
 function livePts(u){const ini=ptsIni(),pd={},cier=[];if(!subs.has(u))return{pd,cier,mt:[],ok:false};const wf=addDays(today(),-WINDOW);
-  for(const[,d]of S.items)if(d._u===u&&d.dia>=ini&&d.dia>=wf&&!isCamino(d)&&!d.diario)pd[d.dia]=(pd[d.dia]||0)+(d.cant||1);
+  for(const[,d]of S.items)if(d._u===u&&d.dia>=ini&&d.dia>=wf&&!isCamino(d)&&!d.diario&&!d.nr)pd[d.dia]=(pd[d.dia]||0)+(d.cant||1);
   const p=S.people.get(u);if(p&&p.cierre&&p.cierre.dia>=ini)cier.push(p.cierre.dia);
   const mt=[];const t=today();if(metaDia>0&&t>=ini&&(pd[t]||0)>=metaDia)mt.push(t);return{pd,cier,mt,ok:true}}
 function ptsDe(u){const r=rank.get(u)||{};const lv=livePts(u);const wf=addDays(today(),-WINDOW);const ini=ptsIni(),t=today();
@@ -3815,7 +3819,7 @@ function viewInforme(){
   if(!PANELINI&&S.owner&&S.mode==="db"){PANELINI=true;if(infoMode==="semana")infoMode="panel"}
   if(infoMode==="panel"&&!S.owner)infoMode="semana";
   const seg=`<div class="seg${S.owner?" seg4":""}" role="group" aria-label="Informe">${[...(S.owner?[["panel","Panel"]]:[]),["semana","Semana"],["mes","Mes"],["rango",S.owner?"Período":"Personalizado"]].map(([k,l])=>`<button type="button" data-info="${k}" aria-pressed="${infoMode===k}">${l}</button>`).join("")}</div>`;
-  return seg+(S.mode==="db"&&S.owner?`<div class="info-tools"><button type="button" class="nt-open" data-export>${icSvg("chart")} PDF y Excel</button><button type="button" class="nt-open" data-anual>${icSvg("chart")} Año</button><button type="button" class="nt-open" data-extracto>${icSvg("clipboard")} Extracto cliente fijo</button><button type="button" class="nt-open" data-logs>${icSvg("clock")} Registro de cambios</button><button type="button" class="nt-open" data-conf="semana">${icSvg("check")} Conferencia</button></div>`:"")+(infoMode==="panel"?viewPanel():infoMode==="semana"?viewSemana():infoMode==="rango"?viewRango():viewMes());
+  return seg+(S.mode==="db"&&S.owner?`<div class="info-tools"><button type="button" class="nt-open" data-export>${icSvg("chart")} PDF y Excel</button><button type="button" class="nt-open" data-anual>${icSvg("chart")} Año</button><button type="button" class="nt-open" data-comer>${icSvg("store")} Comercios</button><button type="button" class="nt-open" data-extracto>${icSvg("clipboard")} Extracto cliente fijo</button><button type="button" class="nt-open" data-logs>${icSvg("clock")} Registro de cambios</button><button type="button" class="nt-open" data-conf="semana">${icSvg("check")} Conferencia</button></div>`:"")+(infoMode==="panel"?viewPanel():infoMode==="semana"?viewSemana():infoMode==="rango"?viewRango():viewMes());
 }
 /* ===== Panel del dueño: resumen de toda la empresa (solo lectura; usa los mismos cálculos de siempre) ===== */
 const allRange=(a,b)=>[...new Map([...S.old,...S.items]).entries()].filter(([,d])=>!isCamino(d)&&d.dia>=a&&d.dia<=b);
@@ -3850,12 +3854,20 @@ function viewPanel(){const t=today();const P=pnPeriodos();try{mesResAuto()}catch
   const camPend=[...cambios.values()].filter(x=>x.estado==="pendiente"&&!isBaja(x._u)).length;
   const solPend=[...sols.values()].filter(x=>x.estado==="pendiente"&&!isBaja(x._u)).length;
   const caminoN=[...S.items.values()].filter(d=>isCamino(d)&&d.dia===t).length;
+  const parados=[...S.items.values()].filter(d=>isCamino(d)&&Date.now()-((d.central&&d.central.em)||d.criadoEm||Date.now())>60*60000);
+  const ocAb=[...ocur.values()].filter(x=>x.estado!=="resuelta"&&!isBaja(x._u)).length;
+  const dups=(()=>{const seen=new Map();let n=0;for(const d of [...S.items.values()].filter(d=>!isCamino(d)&&d.dia>=addDays(t,-1)&&d.cliente&&d.metodo!=="fijo").sort((a,b)=>(a.criadoEm||0)-(b.criadoEm||0))){const k=[d._u,d.dia,Number(d.valor),String(d.cliente).trim().toLowerCase()].join("|");const p=seen.get(k);if(p&&(d.criadoEm||0)-p<20*60000)n++;seen.set(k,d.criadoEm||0)}return n})();
+  const difs=(()=>{let n=0;for(const x of cfFilas(addDays(t,-6),t))if(x.estado==="dif"||(x.cajaDif!=null&&x.cajaDif!==0))n++;return n})();
   const al=(n,txt,act,cls)=>n?`<button type="button" class="pn-al ${cls||""}" ${act}><b class="num">${n}</b><span>${txt}</span><span class="caja-go">›</span></button>`:"";
   const alertas=al(deben.length,`${deben.length===1?"delivery debe":"deliverys deben"} a la empresa · ${gs(totDeben)}`,'data-pngo="cuentas"',"due")+
     al(sinCerrar.length,`${sinCerrar.length===1?"no cerró":"no cerraron"} la caja de hoy: ${sinCerrar.map(u=>esc((personName(u)||"").split(" ")[0])).join(", ")}`,'data-pngo="equipo"')+
     al(sinCerrarAyer.length,`${sinCerrarAyer.length===1?"no cerró":"no cerraron"} la caja de ayer: ${sinCerrarAyer.map(u=>esc((personName(u)||"").split(" ")[0])).join(", ")}`,'data-pngo="equipo"',"due")+
     al(diasAb,`${diasAb===1?"día sin liquidar":"días sin liquidar"} (en las cuentas)`,'data-pngo="cuentas"')+
     al(anotPend,`${anotPend===1?"anotado por confirmar":"anotados por confirmar"}`,'data-pngo="anotados"')+
+    al(parados.length,`${parados.length===1?"pedido lleva":"pedidos llevan"} más de 1 hora en camino`,'data-pngo="camino"',"due")+
+    al(ocAb,`${ocAb===1?"ocurrencia sin resolver":"ocurrencias sin resolver"}`,'data-pngo="sol"',"due")+
+    al(difs,`${difs===1?"diferencia":"diferencias"} en la conferencia (últimos 7 días)`,'data-conf="semana"',"due")+
+    al(dups,`${dups===1?"posible entrega repetida":"posibles entregas repetidas"} (mismo cliente y valor en 20 min)`,'data-pngo="dups"')+
     al(camPend+solPend,`${camPend+solPend===1?"pedido pendiente":"pedidos pendientes"} (cambios y solicitudes)`,'data-pngo="sol"')+
     al(debe.length,`${debe.length===1?"delivery al que":"deliverys a los que"} la empresa le debe · ${gs(totDebe)}`,'data-pngo="cuentas"',"cash");
   /* desempeño del mes por delivery */
@@ -3867,11 +3879,45 @@ function viewPanel(){const t=today();const P=pnPeriodos();try{mesResAuto()}catch
     <section class="pn-sec"><h3>Para revisar</h3><button type="button" class="pn-al conf" data-conf="semana">${icSvg("check")}<span><b>Conferencia de la semana</b><br><small>Debía, liquidado, caja contada y diferencias por delivery</small></span><span class="caja-go">›</span></button>${alertas||`<div class="pn-ok">${icSvg("check")} Todo al día: no hay cajas abiertas, deudas ni pedidos pendientes.</div>`}</section>
     <div class="pn-cards">${P.map(card).join("")}</div>
     ${turnosBlock()}
+    ${intelBlock()}
     ${fil.length?`<section class="pn-sec"><h3>Desempeño del mes</h3><div class="pn-tab"><div class="pn-tr pn-th"><span>Delivery</span><span>Entregas</span><span>Total</span><span>Comisión</span></div>
       ${fil.map((g,i)=>{const pv=prev.get(g.k)||0;const dts=dt(g);return `<button type="button" class="pn-tr" ${String(g.k).startsWith("n:")?"":`data-pnver="${esc(g.k)}"`}><span class="pn-nm"><b>${i+1}. ${esc(g.name)}</b><small>${plural(dts,"día")} · ${dts?Math.round(g.s.n/dts*10)/10:0} por día ${pnDelta(g.s.n,pv)}</small></span><b class="num">${g.s.n}</b><span class="num">${gs(g.s.total)}</span><span class="num">${gs(g.s.com)}</span></button>`}).join("")}</div>
       <small class="hint">La flecha compara con los mismos días del mes pasado. Tocá un nombre para ver su día.</small></section>`:""}
   </div>`}
 var PNLOAD={};
+/* ===== Comercios y clientes: ranking por cantidad de entregas, historial y PDF (agrupa por el nombre que ya se carga; no crea registros nuevos) ===== */
+var CMK="mes",CMQ="";
+const cmNorm=x=>String(x||"").trim().toLowerCase().replace(/\s+/g," ");
+function cmRango(k){const t=today();return({sem:[weekStart(t),t,"Esta semana"],"30":[addDays(t,-29),t,"30 días"],mes:[t.slice(0,8)+"01",t,"Este mes"]})[k]}
+function cmDatos(from,to){const m=new Map();for(const[k,d]of allRange(from,to)){if(isLegacy(d))continue;const c=cmNorm(d.cliente);if(!c)continue;if(!m.has(c))m.set(c,{c,nom:d.cliente.trim(),l:[]});m.get(c).l.push([k,d])}
+  return[...m.values()].map(x=>({...x,s:stats(x.l),ult:x.l.reduce((a,[,d])=>d.dia>a?d.dia:a,"")})).sort((a,b)=>b.s.n-a.s.n||b.s.total-a.s.total)}
+function openComer(k){if(k)CMK=k;const[from,to,lab]=cmRango(CMK);const D=cmDatos(from,to);const q=cmNorm(CMQ);const F=q?D.filter(x=>x.c.includes(q)):D;
+  edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Comercios">${sheetHead("Comercios y clientes")}
+    <div class="chips">${["sem","30","mes"].map(x=>`<button type="button" class="chip ${CMK===x?"on":""}" data-cmk="${x}">${cmRango(x)[2]}</button>`).join("")}</div>
+    <div class="field"><input id="cm-q" placeholder="Buscar comercio o cliente…" value="${esc(CMQ)}"></div>
+    <p class="hint" style="margin:0">${lab}: ${ddmm(from)} al ${ddmm(to)} · ${D.length} ${D.length===1?"comercio o cliente":"comercios o clientes"}. Tocá uno para ver su historial.</p>
+    <div class="rgd-list">${F.slice(0,60).map((x,i)=>`<button type="button" class="rgd-row" data-cmver="${esc(x.c)}"><span class="rgd-p num">${i+1}</span><span class="rgd-n">${esc(x.nom)}<small class="num">${gs(x.s.total)} · último ${ddmm(x.ult)}</small></span><b class="num">${x.s.n}<small>entregas</small></b><span class="caja-go">›</span></button>`).join("")||`<div class="empty">Sin resultados.</div>`}</div></div></div>`}
+function openComerVer(c){const[from,to,lab]=cmRango(CMK);const x=cmDatos(from,to).find(y=>y.c===c);if(!x)return;const L=x.l.sort((a,b)=>(b[1].criadoEm||0)-(a[1].criadoEm||0));
+  const por=new Map();for(const[,d]of L){const n=(personName(d._u)||"").split(" ")[0];por.set(n,(por.get(n)||0)+(d.cant||1))}
+  edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Comercio">${sheetHead(esc(x.nom))}
+    <p class="hint" style="margin:0">${lab}: ${ddmm(from)} al ${ddmm(to)}</p>
+    <div class="cf-sum"><div><span>Entregas</span><b class="num">${x.s.n}</b></div><div><span>Movimiento</span><b class="num">${gs(x.s.total)}</b></div>${x.s.nr?`<div><span>No realizadas</span><b class="num c-due">${x.s.nr}</b></div>`:""}<div><span>Deliverys</span><b class="num">${por.size}</b></div></div>
+    <small class="hint">${[...por.entries()].sort((a,b)=>b[1]-a[1]).map(([n,c])=>esc(n)+" "+c).join(" · ")}</small>
+    <div class="list">${L.slice(0,80).map(([k,d])=>rowHtml(k,d,true)).join("")}</div>
+    <button type="button" class="ghost" data-cmpdf="${esc(c)}">${icSvg("clipboard")} Informe PDF</button></div></div>`}
+async function cmPdf(c){let J;try{J=await pdfLib()}catch(e){toast("Para el PDF hace falta internet la primera vez");return}const[from,to,lab]=cmRango(CMK);const x=cmDatos(from,to).find(y=>y.c===c);if(!x)return;
+  const doc=pdfDoc(J,"Informe de "+x.nom,"Período: "+ddmm(from)+" al "+ddmm(to)+"/"+to.slice(0,4));
+  let y=pdfTabla(doc,86,["Resumen","Valor"],[["Entregas",String(x.s.n)],["Tentativas no realizadas",String(x.s.nr)],["Movimiento (total cobrado)",pdfG(x.s.total)]],[1]);
+  pdfTabla(doc,y,["Fecha","Hora","Código","Delivery","Pago","Valor"],x.l.sort((a,b)=>(a[1].criadoEm||0)-(b[1].criadoEm||0)).map(([,d])=>[ddmm(d.dia),d.criadoEm?hhmm(d.criadoEm):"",entCode(d._id),(personName(d._u)||"").split(" ")[0],((M[d.metodo]&&M[d.metodo].n)||d.metodo)+(d.nr?" (no realizada)":""),pdfG(d.valor)]),[5]);
+  pdfFoot(doc);await shareFile(doc.output("blob"),"Comercio_"+x.nom.replace(/[^\w]+/g,"_").slice(0,30)+"_"+from+"_al_"+to+".pdf")}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-comer],[data-cmk],[data-cmver],[data-cmpdf]");if(!t||!S.owner)return;
+  if(t.hasAttribute("data-comer")){openComer();return}if(t.dataset.cmk){CMQ=(document.getElementById("cm-q")||{}).value||"";openComer(t.dataset.cmk);return}
+  if(t.dataset.cmver){openComerVer(t.dataset.cmver);return}if(t.dataset.cmpdf){t.disabled=true;try{await cmPdf(t.dataset.cmpdf)}finally{t.disabled=false}}});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="cm-q"){CMQ=e.target.value;clearTimeout(window.__cmT);window.__cmT=setTimeout(()=>{const el=document.getElementById("cm-q");const pos=el?el.selectionStart:0;openComer();const n=document.getElementById("cm-q");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},350)}});
+function openDups(){const t=today();const seen=new Map(),pares=[];for(const[k,d]of [...S.items.entries()].filter(([,d])=>!isCamino(d)&&d.dia>=addDays(t,-1)&&d.cliente&&d.metodo!=="fijo").sort((a,b)=>(a[1].criadoEm||0)-(b[1].criadoEm||0))){const key=[d._u,d.dia,Number(d.valor),String(d.cliente).trim().toLowerCase()].join("|");const p=seen.get(key);if(p&&(d.criadoEm||0)-(p[1].criadoEm||0)<20*60000)pares.push([p,[k,d]]);seen.set(key,[k,d])}
+  edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Repetidas">${sheetHead("Posibles repetidas")}
+    <p class="hint" style="margin:0">Mismo delivery, mismo cliente y mismo valor cargados con menos de 20 minutos de diferencia (hoy y ayer). Si alguna sobra, tocala y anulala con el motivo.</p>
+    ${pares.length?pares.map(([a,b])=>`<div class="dup-p"><small>${esc((personName(a[1]._u)||"").split(" ")[0])} · ${ddmm(a[1].dia)}</small>${[a,b].map(([k,d])=>`<button type="button" class="row" data-edit="${esc(k)}"><span class="time num">${d.criadoEm?hhmm(d.criadoEm):""}</span><span class="who"><b>${esc(d.cliente)}</b><small>${entCode(d._id)}</small></span><span class="amt"><b class="num">${gs(d.valor)}</b></span></button>`).join("")}</div>`).join(""):`<div class="empty">No hay entregas repetidas.</div>`}</div></div>`}
 /* ===== Turnos: entregas por turno asignado (el turno queda guardado en cada entrega al cargarla; las viejas usan el horario actual) ===== */
 var PNT="sem";
 function turnoDeEnt(d){if(d.turno)return{id:d.extra?"x:"+d.turno:d.turno,n:d.extra?"Extra":(d.turnoN||"Turno")};const t=turnoDe(d._u,d.dia);return t?{id:t.extra?"x:"+t.id:t.id,n:t.extra?"Extra":t.n}:{id:"-",n:"Sin turno asignado"}}
@@ -3879,6 +3925,27 @@ function turnoRep(from,to){const m=new Map();for(const e of allRange(from,to)){c
     if(!m.has(k))m.set(k,{k,n:t.n,l:[],jor:new Set(),del:new Set()});const g=m.get(k);g.l.push(e);g.jor.add(d._u+"|"+d.dia);g.del.add(d._u)}
   const ord=k=>k==="x"?90:k==="-"?99:k==="p"?80:(TF.findIndex(x=>x.id===k)+1||50);
   return[...m.values()].map(g=>({...g,s:stats(g.l)})).sort((a,b)=>ord(a.k)-ord(b.k))}
+function barras(rows,fmt){const mx=Math.max(1,...rows.map(r=>r[1]));return `<div class="ib-bars">${rows.map(([l,v,sub])=>`<div class="ib-r"><span>${esc(l)}</span><span class="an-bar"><i style="width:${Math.round(v*100/mx)}%"></i></span><b class="num">${fmt?fmt(v):v}</b>${sub?`<small>${sub}</small>`:""}</div>`).join("")}</div>`}
+var IBOPEN=false;
+function intelBlock(){if(!IBOPEN)return `<button type="button" class="ghost ib-open" data-ibopen>${icSvg("chart")} Inteligencia de la operación</button>`;
+  const t=today(),f30=addDays(t,-29);const L=allRange(f30,t).filter(([,d])=>!d.nr&&!d.diario);
+  /* horas */const hs=new Array(24).fill(0);for(const[,d]of L)if(d.criadoEm)hs[new Date(d.criadoEm).getHours()]+=(d.cant||1);
+  const hrs=[];for(let h=6;h<24;h++)if(hs[h])hrs.push([pad(h)+" h",hs[h]]);
+  /* días de la semana: promedio */const dw=new Array(7).fill(0),nd=new Array(7).fill(0);const seen=new Set();for(let i=0;i<28;i++){const k=addDays(t,-i-1);const w=fromKey(k).getDay();nd[w]++;seen.add(k)}
+  for(const[,d]of L)if(seen.has(d.dia))dw[fromKey(d.dia).getDay()]+=(d.cant||1);const DN=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+  const dias=[1,2,3,4,5,6,0].map(w=>[DN[w],nd[w]?Math.round(dw[w]/nd[w]):0]);
+  /* semanas (8) desde el ranking (65 días guardados) */const sem=[];for(let i=7;i>=0;i--){const a=addDays(weekStart(t),-7*i),b=addDays(a,6);let n=0;for(const[u,r]of rank){if(String(u).startsWith("_"))continue;for(const[k,c]of Object.entries(r.dias||{}))if(k>=a&&k<=b)n+=c}sem.push([ddmm(a),n,i===0?"en curso":""])}
+  /* meses */const ms=[...MESRES.entries()].filter(([k])=>/^\d{4}-\d{2}$/.test(k)).sort((a,b)=>a[0]<b[0]?-1:1).slice(-6).map(([k,r])=>[MESN[Number(k.slice(5))-1].slice(0,3)+" "+k.slice(2,4),r.n]);
+  /* ocurrencias */const oc=new Map();for(const x of ocur.values())if((x.em||0)>=Date.now()-30*864e5)oc.set(x.tipoN||"Otro",(oc.get(x.tipoN||"Otro")||0)+1);
+  const ocR=[...oc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+  return `<section class="pn-sec ib"><h3>Inteligencia de la operación</h3><small class="hint">Últimos 30 días, solo con lo que está registrado en la app.</small>
+    <div class="ib-c"><b>Horarios de más movimiento</b>${hrs.length?barras(hrs):`<div class="empty">Sin datos</div>`}</div>
+    <div class="ib-c"><b>Días de más demanda</b><small>Promedio de entregas por día (últimas 4 semanas)</small>${barras(dias)}</div>
+    <div class="ib-c"><b>Evolución semanal</b><small>Entregas por semana (desde el lunes)</small>${barras(sem)}</div>
+    ${ms.length?`<div class="ib-c"><b>Evolución mensual</b>${barras(ms)}<small>Los meses salen de Informe → Año.</small></div>`:""}
+    <div class="ib-c"><b>Ocurrencias más frecuentes</b>${ocR.length?barras(ocR):`<div class="empty">Sin ocurrencias en 30 días.</div>`}</div>
+    <button type="button" class="linkbtn small-link" data-ibopen>Ocultar</button></section>`}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ibopen]");if(!t)return;IBOPEN=!IBOPEN;if(IBOPEN&&db&&S.mode==="db"&&!MESRES.size)db.collection("empresa/datos/meses").get().then(sn=>{for(const d of sn.docs)MESRES.set(d.id,d.data());render(true)}).catch(()=>{});render(true)});
 function turnosBlock(){const R=PNT==="mes"?[today().slice(0,8)+"01",today()]:PNT==="hoy"?[today(),today()]:[weekStart(today()),today()];const T=turnoRep(R[0],R[1]);
   const mx=Math.max(1,...T.map(g=>g.s.n));
   return `<section class="pn-sec"><h3>Por turno</h3><div class="chips">${[["hoy","Hoy"],["sem","Semana"],["mes","Mes"]].map(([k,l])=>`<button type="button" class="chip ${PNT===k?"on":""}" data-pnt="${k}">${l}</button>`).join("")}</div>
@@ -3932,6 +3999,8 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
   const g=t.dataset.pngo;if(g==="cuentas"){edit=null;const h=cuentasBox();layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Cuentas">${sheetHead("Cuentas de los deliverys")}${h||'<div class="empty">Todas las cuentas están al día.</div>'}</div></div>`}
   else if(g==="equipo"){if(typeof openEquipo==="function")openEquipo()}
   else if(g==="anotados"){S.tab="anotados";render(true)}
+  else if(g==="camino"){S.tab="dia";S.dia=today();S.filter="all";render(true);setTimeout(()=>{const x=document.querySelector("[data-camino]");if(x)x.scrollIntoView({block:"center"})},300)}
+  else if(g==="dups"){openDups()}
   else if(g==="sol"){S.tab="sol";render(true)}});
 /* gráficos del informe: entregas por hora y tipo de pago (solo lectura de los datos ya cargados) */
 /* avatar con iniciales (sin fotos): color fijo por nombre */
@@ -4538,7 +4607,7 @@ async function invCopyCol(from,to,del){const sn=await db.collection(from).get();
   return sn.docs}
 async function invBorrar(docs){for(let i=0;i<docs.length;i+=400){const b=db.batch();for(const d of docs.slice(i,i+400))b.delete(d.ref);await b.commit()}}
 async function invTraspaso(a,b){const sa=S.people.get(a)||{};const nm=sa.nome||"";
-  const cols=[["turnos/"+a+"/entregas","turnos/"+b+"/entregas"],["turnos/"+a+"/gastos","turnos/"+b+"/gastos"],["turnos/"+a+"/caja","turnos/"+b+"/caja"],["turnos/"+a+"/log","turnos/"+b+"/log"],["turnos/"+a+"/cambios","turnos/"+b+"/cambios"],["liq/"+a+"/dias","liq/"+b+"/dias"],["liq/"+a+"/movs","liq/"+b+"/movs"]];
+  const cols=[["turnos/"+a+"/entregas","turnos/"+b+"/entregas"],["turnos/"+a+"/gastos","turnos/"+b+"/gastos"],["turnos/"+a+"/caja","turnos/"+b+"/caja"],["turnos/"+a+"/log","turnos/"+b+"/log"],["turnos/"+a+"/cambios","turnos/"+b+"/cambios"],["turnos/"+a+"/ocur","turnos/"+b+"/ocur"],["liq/"+a+"/dias","liq/"+b+"/dias"],["liq/"+a+"/movs","liq/"+b+"/movs"]];
   const viejos=[];for(const[f,t]of cols){viejos.push(...await invCopyCol(f,t))}
   const keep={};for(const k of["tel","pct","horario","genero","auxNombres"])if(sa[k]!==undefined)keep[k]=sa[k];
   await db.doc("turnos/"+b).set({...keep,nome:nm,aux:!!sa.aux,...(sa.aux?{auxHoy:{dia:today(),nome:nm,em:Date.now()}}:{}),aprobado:true,aprobadoEm:Date.now(),baja:false,conv:null,invCode:null},{merge:true});

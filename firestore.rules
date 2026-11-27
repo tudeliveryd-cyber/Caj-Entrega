@@ -19,7 +19,7 @@ service cloud.firestore {
     // Día ya liquidado por el dueño: el delivery ya no puede agregar nada
     function liquidado(uid, d) { return exists(/databases/$(database)/documents/liq/$(uid)/dias/$(d)); }
     // Campos del perfil que solo cambia el dueño
-    function camposDueno() { return ['aprobado', 'baja', 'aux', 'sinApp', 'fusionado', 'pct', 'aprobadoEm']; }
+    function camposDueno() { return ['aprobado', 'baja', 'aux', 'sinApp', 'fusionado', 'pct', 'aprobadoEm', 'horario', 'extras']; }
     function approved(uid) {
       let p = get(/databases/$(database)/documents/turnos/$(uid)).data;
       return p.get('aprobado', false) == true && p.get('baja', false) != true;
@@ -38,9 +38,16 @@ service cloud.firestore {
         allow update: if isAdmin() || (isMe(uid) && approved(uid) && resource.data.get('estado', '') == 'camino' && diaReciente(request.resource.data.get('dia', '')) && !liquidado(uid, request.resource.data.get('dia', '')));
         allow delete: if isAdmin() || (isMe(uid) && approved(uid) && resource.data.get('estado', '') == 'camino');
       }
+      // Ocurrencias: el delivery las registra y las ve; solo el dueño cambia la situación y responde
+      match /ocur/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create: if isAdmin() || (isMe(uid) && approved(uid) && request.resource.data.get('estado', '') == 'abierta');
+        allow update: if isAdmin() || (isMe(uid) && approved(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['estado', 'hist', 'resp', 'respNome', 'resueltaEm']));
+        allow delete: if isAdmin();
+      }
       match /{sub}/{id} {
         allow read: if sub != 'privado' && (isAdmin() || isMe(uid));
-        allow write: if sub != 'privado' && sub != 'entregas' && (isAdmin() || (isMe(uid) && approved(uid)));
+        allow write: if sub != 'privado' && sub != 'entregas' && sub != 'ocur' && (isAdmin() || (isMe(uid) && approved(uid)));
       }
     }
     match /liq/{uid}/{rest=**} { allow read: if isAdmin() || isMe(uid); allow write: if isAdmin(); }
