@@ -1340,6 +1340,8 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 .ent-code{font:600 12px var(--body);color:var(--muted);letter-spacing:.06em;margin-left:6px}
 .anul-sec summary{cursor:pointer;color:var(--muted);font-weight:700;padding:8px 2px}.anul-it{display:grid;gap:3px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;margin-top:6px;opacity:.85}
 .anul-it .anul-h{display:flex;justify-content:space-between;gap:8px}.anul-it s{color:var(--muted)}.anul-it small{color:var(--muted)}
+.an-list{display:grid;gap:4px}.an-row{display:grid;grid-template-columns:92px 1fr auto auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.an-bar{height:8px;border-radius:6px;background:var(--surface-2,rgba(255,255,255,.06));overflow:hidden}.an-bar i{display:block;height:100%;background:linear-gradient(90deg,#a779ff,#7c4dff);border-radius:6px}.an-row small{color:var(--muted);min-width:86px;text-align:right}
 .dvm-list{display:grid}.dvm-it{display:flex;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left}
 .dvm-it .ic{width:22px;height:22px;color:var(--accent);flex:none}.dvm-it>span:nth-child(2){display:grid;flex:1}.dvm-it b{font-size:16px}.dvm-it small{color:var(--muted);font-size:13px}
 </style>
@@ -3742,7 +3744,7 @@ function viewInforme(){
   if(!PANELINI&&S.owner&&S.mode==="db"){PANELINI=true;if(infoMode==="semana")infoMode="panel"}
   if(infoMode==="panel"&&!S.owner)infoMode="semana";
   const seg=`<div class="seg${S.owner?" seg4":""}" role="group" aria-label="Informe">${[...(S.owner?[["panel","Panel"]]:[]),["semana","Semana"],["mes","Mes"],["rango",S.owner?"Período":"Personalizado"]].map(([k,l])=>`<button type="button" data-info="${k}" aria-pressed="${infoMode===k}">${l}</button>`).join("")}</div>`;
-  return seg+(S.mode==="db"&&S.owner?`<div class="info-tools"><button type="button" class="nt-open" data-export>${icSvg("chart")} Exportar Excel</button><button type="button" class="nt-open" data-extracto>${icSvg("clipboard")} Extracto cliente fijo</button><button type="button" class="nt-open" data-logs>${icSvg("clock")} Registro de cambios</button><button type="button" class="nt-open" data-conf="semana">${icSvg("check")} Conferencia</button></div>`:"")+(infoMode==="panel"?viewPanel():infoMode==="semana"?viewSemana():infoMode==="rango"?viewRango():viewMes());
+  return seg+(S.mode==="db"&&S.owner?`<div class="info-tools"><button type="button" class="nt-open" data-export>${icSvg("chart")} PDF y Excel</button><button type="button" class="nt-open" data-anual>${icSvg("chart")} Año</button><button type="button" class="nt-open" data-extracto>${icSvg("clipboard")} Extracto cliente fijo</button><button type="button" class="nt-open" data-logs>${icSvg("clock")} Registro de cambios</button><button type="button" class="nt-open" data-conf="semana">${icSvg("check")} Conferencia</button></div>`:"")+(infoMode==="panel"?viewPanel():infoMode==="semana"?viewSemana():infoMode==="rango"?viewRango():viewMes());
 }
 /* ===== Panel del dueño: resumen de toda la empresa (solo lectura; usa los mismos cálculos de siempre) ===== */
 const allRange=(a,b)=>[...new Map([...S.old,...S.items]).entries()].filter(([,d])=>!isCamino(d)&&d.dia>=a&&d.dia<=b);
@@ -3754,7 +3756,7 @@ function pnPeriodos(){const t=today(),d=fromKey(t);
     {k:"Esta semana",from:lun,to:t,pf:addDays(lun,-7),pt:addDays(lun,-7+nd),vs:"semana pasada"},
     {k:"Este mes",from:m1,to:t,pf:pm1,pt:pmT,vs:"mes pasado"}]}
 function pnDelta(a,b){if(!b)return"";const p=Math.round((a-b)*100/b);return `<span class="pn-d ${p>0?"up":p<0?"down":""}">${p>0?"▲":p<0?"▼":"="} ${Math.abs(p)}%</span>`}
-function viewPanel(){const t=today();const P=pnPeriodos();
+function viewPanel(){const t=today();const P=pnPeriodos();try{mesResAuto()}catch(e){}
   {const pf=P[2].pf;if(S.mode==="db"&&pf<addDays(t,-WINDOW+1)&&!PNLOAD[pf]){PNLOAD[pf]=1;loadMonth(pf,P[2].pt)}}
   const card=x=>{const s=stats(allRange(x.from,x.to)),b=stats(allRange(x.pf,x.pt));const eg=egStats(egRange(x.from,x.to)).total;
     return `<div class="pn-card"><div class="pn-h"><b>${x.k}</b><small>${x.from===x.to?ddmm(x.from):ddmm(x.from)+" al "+ddmm(x.to)}</small></div>
@@ -3902,7 +3904,7 @@ function openRgDel(i){if(!RGG)return;const g=RGG.l[i];if(!g)return;const{from,to
     <div class="rgi-grid">${tile("Entregas",s.n)}${tile("Total cobrado",gs(s.total))}${tile("Efectivo",gs(s.efectivo),plural(s.ne,"entrega"))}${tile("Transferencia",gs(s.transferencia),plural(s.nt,"entrega"))}${s.anotado||s.na?tile("Anotado",gs(s.anotado),plural(s.na,"entrega")):""}${s.pagado||s.np?tile("Pedidos pagos",gs(s.pagado),plural(s.np,"entrega")):""}${s.com?tile("Comisión"+(s.pct?" "+s.pct+"%":""),gs(s.com)):""}</div>
     <pre class="rgi-txt">${esc(txt)}</pre>
     <a class="primary inv-wa" href="${esc(waOpen(txt,g.k&&!String(g.k).startsWith("n:")?g.k:""))}" target="_blank" rel="noopener">${icSvg("send")} Mandar por WhatsApp</a>
-    <button type="button" class="ghost" data-rgdcopy="${i}">${icSvg("clipboard")} Copiar</button></div></div>`}
+    <div class="btns"><button type="button" class="ghost" data-rgdcopy="${i}">${icSvg("clipboard")} Copiar</button>${S.owner?`<button type="button" class="ghost" data-rgdpdf="${i}">${icSvg("clipboard")} PDF</button>`:""}</div></div></div>`}
 var RGSENT=new Set();
 function openRgTodos(){if(!RGG)return;const{from,to}=RGG;const key=from+to;const l=RGG.l.filter(g=>g.k!==S.me);
   edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Mandar a cada uno">${sheetHead("Mandar informe a cada uno")}
@@ -4143,24 +4145,36 @@ function makeXlsx(sheets){const x=v=>String(v).replace(/&/g,"&amp;").replace(/</
     ...sheets.map((sh,i)=>["xl/worksheets/sheet"+(i+1)+".xml",ws(sh)])];
   return zipStore(files)}
 function mesRange(ym){const[y,m]=ym.split("-").map(Number);const from=`${y}-${String(m).padStart(2,"0")}-01`;const last=new Date(y,m,0).getDate();return{from,to:`${y}-${String(m).padStart(2,"0")}-${String(last).padStart(2,"0")}`}}
-function openExport(){edit=null;const d=new Date();const cur=keyOf(d).slice(0,7);const prev=keyOf(new Date(d.getFullYear(),d.getMonth()-1,1)).slice(0,7);
-  const mn=ym=>{const[y,m]=ym.split("-");return["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][Number(m)-1]+" "+y};
-  layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Exportar">${sheetHead(icSvg("chart")+" Exportar Excel")}
-    <p class="hint" style="margin:0">Baja una planilla con todo el mes: entregas, deliverys (comisión y liquidación), gastos y caja. Sirve de copia de seguridad y para el contador.</p>
-    <div class="chips">${[cur,prev].map((ym,i)=>`<button type="button" class="chip ${i?"":"on"}" data-expm="${ym}">${mn(ym)}</button>`).join("")}</div>
-    <div class="field"><label for="exp-m">Otro mes</label><input id="exp-m" type="month" value="${cur}" max="${cur}"></div>
-    <button type="button" class="primary" data-expgo>${icSvg("chart")} Descargar Excel</button>
+function expRangos(){const t=today(),d=fromKey(t),lun=weekStart(t);const pm=keyOf(new Date(d.getFullYear(),d.getMonth()-1,1)).slice(0,7);
+  return[["hoy","Hoy",t,t],["sem","Esta semana",lun,t],["semPas","Semana pasada",addDays(lun,-7),addDays(lun,-1)],["mes","Este mes",t.slice(0,8)+"01",t],["mesPas","Mes pasado",mesRange(pm).from,mesRange(pm).to]]}
+var EXPR="mes";
+function openExport(k){if(k)EXPR=k;edit=null;const R=expRangos();const cur=R.find(r=>r[0]===EXPR)||R[3];
+  layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Exportar">${sheetHead(icSvg("chart")+" Exportar informe")}
+    <p class="hint" style="margin:0">Elegí el período y bajá el informe en <b>PDF</b> (para leer o mandar) o en <b>Excel</b> (planilla completa: entregas, deliverys, por día, gastos y caja; sirve de copia de seguridad y para el contador).</p>
+    <div class="chips">${R.map(r=>`<button type="button" class="chip ${r[0]===EXPR?"on":""}" data-expr="${r[0]}">${r[1]}</button>`).join("")}<button type="button" class="chip ${EXPR==="otro"?"on":""}" data-expr="otro">Elegir fechas</button></div>
+    <div class="rg-pick" ${EXPR==="otro"?"":"hidden"}><div class="field"><label for="exp-f">Desde</label><input id="exp-f" type="date" value="${addDays(today(),-6)}" max="${today()}"></div><div class="field"><label for="exp-t">Hasta</label><input id="exp-t" type="date" value="${today()}" max="${today()}"></div></div>
+    ${EXPR!=="otro"?`<p class="hint" style="margin:0"><b>${cur[1]}</b>: ${ddmm(cur[2])} al ${ddmm(cur[3])}</p>`:`<p class="hint" style="margin:0">Hasta 3 meses por vez. Para el año completo usá el <b>Informe anual</b>.</p>`}
+    <div class="btns"><button type="button" class="primary" data-exppdf>${icSvg("clipboard")} PDF</button><button type="button" class="primary" data-expgo>${icSvg("chart")} Excel</button></div>
+    <button type="button" class="ghost" data-anual>${icSvg("chart")} Informe anual</button>
     <p class="hint" id="exp-st" style="margin:0"></p></div></div>`}
-async function doExport(ym){const st=document.getElementById("exp-st");const say=t=>{if(st)st.textContent=t};const{from,to}=mesRange(ym);
-  say("Juntando datos…");const ids=[...new Set([S.me,...S.people.keys()])];
-  const ent=[],gas=[],caj=[],liq={};
-  for(const u of ids){try{const sn=await colFor(u).where("dia",">=",from).where("dia","<=",to).limit(5000).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to&&!x.anulada)ent.push([u+"|"+d.id,{...x,_u:u,_id:d.id}])}}catch(e){for(const e2 of allItems())if(e2[1]._u===u&&e2[1].dia>=from&&e2[1].dia<=to)ent.push(e2)}
+function expSel(){if(EXPR!=="otro"){const r=expRangos().find(x=>x[0]===EXPR)||expRangos()[3];return{from:r[2],to:r[3],tag:r[2]===r[3]?r[2]:r[2]+"_al_"+r[3]}}
+  const f=(document.getElementById("exp-f")||{}).value,t=(document.getElementById("exp-t")||{}).value;if(!f||!t||f>t){toast("Revisá las fechas");return null}
+  if(Math.round((fromKey(t)-fromKey(f))/864e5)>93){toast("Máximo 3 meses por vez");return null}return{from:f,to:t,tag:f+"_al_"+t}}
+async function rangeData(from,to,say){say=say||(()=>{});const ids=[...new Set([S.me,...S.people.keys()])].filter(u=>!String(u).startsWith("_"));
+  const ent=[],gas=[],caj=[],liq={};const local=from>=addDays(today(),-WINDOW+2);
+  for(const u of ids){if(local){for(const e2 of allItems())if(e2[1]._u===u&&e2[1].dia>=from&&e2[1].dia<=to)ent.push(e2)}else try{const sn=await colFor(u).where("dia",">=",from).where("dia","<=",to).limit(5000).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to&&!x.anulada)ent.push([u+"|"+d.id,{...x,_u:u,_id:d.id}])}}catch(e){for(const e2 of allItems())if(e2[1]._u===u&&e2[1].dia>=from&&e2[1].dia<=to)ent.push(e2)}
     try{const sn=await gasCol(u).where("dia",">=",from).where("dia","<=",to).limit(3000).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)gas.push({...x,_u:u})}}catch(e){}
-    try{const sn=await db.collection("turnos/"+u+"/caja").where("dia",">=",from).where("dia","<=",to).limit(60).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)caj.push({...x,_u:u})}}catch(e){}
-    try{const sn=await db.collection("liq/"+u+"/dias").where("dia",">=",from).where("dia","<=",to).limit(60).get();for(const d of sn.docs)liq[u+"|"+d.data().dia]=d.data()}catch(e){}
+    try{const sn=await db.collection("turnos/"+u+"/caja").where("dia",">=",from).where("dia","<=",to).limit(400).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)caj.push({...x,_u:u})}}catch(e){}
+    try{const sn=await db.collection("liq/"+u+"/dias").where("dia",">=",from).where("dia","<=",to).limit(400).get();for(const d of sn.docs)liq[u+"|"+d.data().dia]=d.data()}catch(e){}
     say("Juntando datos… "+esc((personName(u)||"").split(" ")[0]))}
-  let eg=[];try{const sn=await egCol().where("dia",">=",from).where("dia","<=",to).limit(3000).get();eg=sn.docs.map(d=>d.data()).filter(x=>x.dia>=from&&x.dia<=to)}catch(e){}
-  const fin=ent.filter(([,d])=>!isCamino(d)).sort((a,b)=>(a[1].dia+String(a[1].criadoEm||0).padStart(15,"0"))<(b[1].dia+String(b[1].criadoEm||0).padStart(15,"0"))?-1:1);
+  let eg=[];try{const sn=await egCol().where("dia",">=",from).where("dia","<=",to).limit(3000).get();eg=sn.docs.map(d=>d.data()).filter(x=>x.dia>=from&&x.dia<=to)}catch(e){eg=egRange(from,to)}
+  const fin=ent.filter(([,d])=>!isCamino(d)&&!d.anulada).sort((a,b)=>(a[1].dia+String(a[1].criadoEm||0).padStart(15,"0"))<(b[1].dia+String(b[1].criadoEm||0).padStart(15,"0"))?-1:1);
+  /* si el período es un mes entero, queda guardado su resumen para el informe anual */
+  try{const a=from.slice(0,7);if(a===to.slice(0,7)&&from.endsWith("-01")&&to===mesRange(a).to)mesResGuardar(a,fin,eg)}catch(e){}
+  return{ids,fin,gas,caj,liq,eg}}
+async function doExport(from,to,tag){const st=document.getElementById("exp-st");const say=t=>{if(st)st.textContent=t};
+  say("Juntando datos…");const{ids,fin:fin0,gas,caj,liq,eg}=await rangeData(from,to,say);
+  const fin=fin0;
   const nm=u=>personName(u)||u;const met=k=>(M[k]&&M[k].n)||k||"";
   const hEnt=[["Fecha","Hora","Delivery","Quién (auxiliar)","Cliente","Pago","Valor delivery","Producto","Cantidad","Estado anotado","Detalle"]];
   for(const[,d]of fin)hEnt.push([ddmm(d.dia)+"/"+d.dia.slice(0,4),d.criadoEm?hhmm(d.criadoEm):"",nm(d._u),d.quien||"",d.cliente||"",met(d.metodo),d.valor||0,d.producto||0,d.cant||1,d.metodo==="anotado"?(d.conf==="pend"?"por confirmar":d.conf==="no"?"no llegó":"confirmado"):"",d.obs||""]);
@@ -4175,11 +4189,80 @@ async function doExport(ym){const st=document.getElementById("exp-st");const say
   const hGas=[["Fecha","De","Tipo","Valor","Detalle"]];for(const g of gas.sort((a,b)=>a.dia<b.dia?-1:1))hGas.push([ddmm(g.dia),nm(g._u),(GT[g.tipo]||g.tipo||"").replace(/^\S+\s/,x=>/[a-z]/i.test(x)?x:""),g.valor||0,g.obs||""]);
   for(const g of eg.sort((a,b)=>a.dia<b.dia?-1:1))hGas.push([ddmm(g.dia),"Empresa",EGT[g.tipo]||g.tipo||"",g.valor||0,g.obs||""]);
   const hCaj=[["Fecha","Delivery","Empezó con","Contó al cerrar","Tenía que haber","Diferencia","Reabierta"]];for(const c of caj.sort((a,b)=>a.dia<b.dia?-1:1))hCaj.push([ddmm(c.dia),nm(c._u),c.abre||0,c.cierraEm?c.cierra||0:"",c.esp!=null?c.esp:"",c.cierraEm&&c.esp!=null?(c.cierra||0)-c.esp:"",(c.prev||[]).length||""]);
-  const file="TuDelivery_"+ym+".xlsx";
+  const file="TuDelivery_"+tag+".xlsx";
   say("Armando la planilla…");
   try{const blob=makeXlsx([{name:"Deliverys",rows:hDel,w:[22,10,15,10,14,12,13,12,12,11,12,17,26,15,15],money:[4,5,6,7,8,10,11,12]},{name:"Entregas",rows:hEnt,w:[11,7,18,14,24,13,13,12,9,14,28],money:[6,7]},{name:"Por día",rows:hDia,w:[10,9,14,12,15,15],money:[2,3,4,5]},{name:"Gastos",rows:hGas,w:[10,18,16,12,28],money:[3]},{name:"Caja",rows:hCaj,w:[10,18,13,14,14,12,9],money:[2,3,4,5]}]);
-    await shareFile(blob,file);try{localStorage.setItem("caixa_bkp_"+ym,String(Date.now()))}catch(e){}say("Listo ✓ "+plural(T.n,"entrega")+" en "+file)}
+    await shareFile(blob,file);try{if(/^\d{4}-\d{2}$/.test(tag))localStorage.setItem("caixa_bkp_"+tag,String(Date.now()))}catch(e){}say("Listo ✓ "+plural(T.n,"entrega")+" en "+file)}
   catch(e){say("No se pudo armar la planilla. Probá de nuevo.")}}
+/* PDF: se arma en el celular con jsPDF (se baja solo la primera vez que se usa) */
+let PDFLIB=null;
+function loadScript(src){return new Promise((ok,no)=>{const x=document.createElement("script");x.src=src;x.onload=ok;x.onerror=no;document.head.appendChild(x)})}
+async function pdfLib(){if(PDFLIB)return PDFLIB;await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");PDFLIB=window.jspdf.jsPDF;return PDFLIB}
+const pdfG=v=>"Gs. "+Math.round(v||0).toLocaleString("es-PY");
+function pdfDoc(J,titulo,sub){const doc=new J({unit:"pt",format:"a4"});const W=doc.internal.pageSize.getWidth();
+  doc.setFillColor(43,22,84);doc.rect(0,0,W,64,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("Tú Delivery · "+titulo,32,30);
+  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text(sub,32,48);doc.setTextColor(30,20,40);return doc}
+function pdfFoot(doc){const n=doc.internal.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120,110,140);doc.text("Generado el "+ddmm(today())+"/"+today().slice(0,4)+" "+hhmm(Date.now())+" · Caja de Entregas · Desarrollado por Araújo Tech Sistemas",32,H-18);doc.text(i+"/"+n,W-40,H-18)}}
+function pdfTabla(doc,y,head,body,money,foot){doc.autoTable({startY:y,head:[head],body,foot:foot?[foot]:undefined,theme:"grid",styles:{fontSize:8.5,cellPadding:4},headStyles:{fillColor:[124,77,255],textColor:255},footStyles:{fillColor:[236,230,250],textColor:[30,20,40],fontStyle:"bold"},
+  columnStyles:Object.fromEntries((money||[]).map(i=>[i,{halign:"right"}])),margin:{left:32,right:32}});return doc.lastAutoTable.finalY+18}
+async function doPdf(from,to,tag,soloU){const st=document.getElementById("exp-st");const say=t=>{if(st)st.textContent=t;else toast(t)};
+  say("Preparando el PDF…");let J;try{J=await pdfLib()}catch(e){say("Para el PDF hace falta internet la primera vez. Probá de nuevo con señal.");return}
+  const D=await rangeData(from,to,say);let fin=D.fin;if(soloU)fin=fin.filter(([,d])=>d._u===soloU);
+  const T=stats(fin);const egT=soloU?0:D.eg.reduce((a,g)=>a+(g.valor||0),0);const per=from===to?ddmm(from)+"/"+from.slice(0,4):ddmm(from)+" al "+ddmm(to)+"/"+to.slice(0,4);
+  const doc=pdfDoc(J,soloU?"Informe de "+(personName(soloU)||""):"Informe de la empresa","Período: "+per);let y=86;
+  const res=[["Entregas",String(T.n)],["Total cobrado (movimiento)",pdfG(T.total)],["Efectivo",pdfG(T.efectivo)+" ("+T.ne+")"],["Transferencia",pdfG(T.transferencia)+" ("+T.nt+")"],["Anotado (cuenta de la empresa)",pdfG(T.anotado)+" ("+T.na+")"],["Pedidos pagos",pdfG(T.pagado)+" ("+T.np+")"],["Comisiones de la empresa",pdfG(T.com)]];
+  if(!soloU){res.push(["Gastos de la empresa",pdfG(egT)]);res.push(["Resultado de la empresa (comisiones menos gastos)",pdfG(T.com-egT)])}else res.push(["Saldo del período (positivo: debe a la empresa; negativo: la empresa le debe)",pdfG(T.saldo)]);
+  y=pdfTabla(doc,y,["Resumen","Valor"],res,[1]);
+  if(!soloU){const gr=groups(fin).filter(g=>g.s.n).sort((a,b)=>b.s.n-a.s.n);
+    y=pdfTabla(doc,y,["Delivery","Entregas","Total","Efectivo","Transf.","Anotado","Comisión","Saldo"],gr.map(g=>[g.name,g.s.n,pdfG(g.s.total),pdfG(g.s.efectivo),pdfG(g.s.transferencia),pdfG(g.s.anotado),pdfG(g.s.com),pdfG(g.s.saldo)]),[1,2,3,4,5,6,7],["Total",T.n,pdfG(T.total),pdfG(T.efectivo),pdfG(T.transferencia),pdfG(T.anotado),pdfG(T.com),pdfG(T.saldo)])}
+  const dias=[...new Set(fin.map(([,d])=>d.dia))].sort();
+  y=pdfTabla(doc,y,["Fecha","Entregas","Total cobrado","Comisión"],dias.map(dd=>{const x=stats(fin.filter(([,d])=>d.dia===dd));return[["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"][fromKey(dd).getDay()]+" "+ddmm(dd),x.n,pdfG(x.total),pdfG(x.com)]}),[1,2,3]);
+  if(soloU)pdfTabla(doc,y,["Fecha","Hora","Código","Cliente","Pago","Valor"],fin.map(([,d])=>[ddmm(d.dia),d.criadoEm?hhmm(d.criadoEm):"",entCode(d._id),d.cliente||"",(M[d.metodo]&&M[d.metodo].n)||d.metodo,pdfG(d.valor)]),[5]);
+  pdfFoot(doc);const blob=doc.output("blob");const name="TuDelivery_"+(soloU?((personName(soloU)||"delivery").split(" ")[0]+"_"):"")+tag+".pdf";
+  await shareFile(blob,name);say("Listo ✓ "+name)}
+/* resúmenes por mes (empresa/datos/meses/AAAA-MM): el informe anual lee 12 documentos en vez de miles de entregas */
+const MESRES=new Map();
+function mesResCalc(fin,eg){const T=stats(fin);const por={};for(const g of groups(fin))if(g.s.n&&!String(g.k).startsWith("n:"))por[g.k]={nome:g.name,n:g.s.n,total:g.s.total,com:g.s.com};
+  return{n:T.n,total:T.total,efectivo:T.efectivo,transferencia:T.transferencia,anotado:T.anotado,pagado:T.pagado,com:T.com,gastos:(eg||[]).reduce((a,g)=>a+(g.valor||0),0),dias:new Set(fin.map(([,d])=>d.dia)).size,por,atualizado:Date.now()}}
+function mesResGuardar(ym,fin,eg){if(!S.owner||!db||S.mode!=="db")return;const r=mesResCalc(fin,eg);MESRES.set(ym,r);db.doc("empresa/datos/meses/"+ym).set(r).catch(()=>{})}
+let MESAUTO=0;function mesResAuto(){if(!S.owner||!db||S.mode!=="db"||Date.now()-MESAUTO<30*60000)return;MESAUTO=Date.now();const ym=today().slice(0,7);const{from}=mesRange(ym);
+  mesResGuardar(ym,allRange(from,today()),egRange(from,today()))}
+async function openAnual(y){y=y||Number(today().slice(0,4));edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Informe anual">${sheetHead("Informe anual "+y)}<div class="empty">Cargando…</div></div></div>`;
+  mesResAuto();try{const sn=await db.collection("empresa/datos/meses").get();for(const d of sn.docs)MESRES.set(d.id,d.data())}catch(e){}
+  {const ym=today().slice(0,7);const{from}=mesRange(ym);MESRES.set(ym,mesResCalc(allRange(from,today()),egRange(from,today())))}
+  if(!layer.querySelector('[aria-label="Informe anual"]'))return;drawAnual(y)}
+const MESN=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function anMeses(y){const cy=Number(today().slice(0,4)),cm=Number(today().slice(5,7));const ini=String(CARGA_DESDE).slice(0,7);const ms=[];for(let m=1;m<=12;m++){if(y===cy&&m>cm)break;const ym=y+"-"+String(m).padStart(2,"0");if(ym>=ini||MESRES.has(ym))ms.push(ym)}return ms}
+function drawAnual(y){const ms=anMeses(y);const cy=Number(today().slice(0,4));
+  const T={n:0,total:0,com:0,gastos:0};const por={};let falta=0;
+  for(const ym of ms){const r=MESRES.get(ym);if(!r){falta++;continue}T.n+=r.n;T.total+=r.total;T.com+=r.com;T.gastos+=r.gastos||0;for(const[u,x]of Object.entries(r.por||{})){if(!por[u])por[u]={nome:x.nome,n:0,total:0,com:0};por[u].n+=x.n;por[u].total+=x.total;por[u].com+=x.com}}
+  const mx=Math.max(1,...ms.map(ym=>(MESRES.get(ym)||{}).n||0));
+  const rk=Object.entries(por).sort((a,b)=>b[1].n-a[1].n);
+  layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Informe anual">${sheetHead("Informe anual "+y)}
+    <div class="chips">${[cy,cy-1].map(a=>`<button type="button" class="chip ${a===y?"on":""}" data-anualy="${a}">${a}</button>`).join("")}</div>
+    <div class="cf-sum"><div><span>Entregas del año</span><b class="num">${T.n.toLocaleString("es-PY")}</b></div><div><span>Movimiento</span><b class="num">${gs(T.total)}</b></div>
+      <div><span>Comisiones de la empresa</span><b class="num">${gs(T.com)}</b></div><div><span>Resultado (− gastos)</span><b class="num c-cash">${gs(T.com-T.gastos)}</b></div></div>
+    <div class="lbl">Mes por mes</div>${ms.length?"":`<div class="empty">No hay datos de ${y} en la app.</div>`}<div class="an-list">${ms.map(ym=>{const r=MESRES.get(ym);const mn=MESN[Number(ym.slice(5))-1];
+      return r?`<div class="an-row"><span class="an-m">${mn}</span><span class="an-bar"><i style="width:${Math.round(r.n*100/mx)}%"></i></span><b class="num">${r.n}</b><small class="num">${gs(r.total)}</small></div>`
+      :`<div class="an-row"><span class="an-m">${mn}</span><button type="button" class="linkbtn small-link" data-ancalc="${ym}">Calcular este mes</button></div>`}).join("")}</div>
+    ${falta?`<p class="hint" style="margin:0">Los meses sin resumen se calculan una sola vez (lee todas las entregas de ese mes) y quedan guardados.</p>`:""}
+    ${rk.length?`<div class="lbl">Deliverys del año</div><div class="rgd-list">${rk.map(([u,x],i)=>`<div class="rgd-row"><span class="rgd-p num">${i+1}</span>${avatarHtml(x.nome,u)}<span class="rgd-n">${esc(x.nome)}<small class="num">${gs(x.total)} · comisión ${gs(x.com)}</small></span><b class="num">${x.n}<small>entregas</small></b></div>`).join("")}</div>`:""}
+    <button type="button" class="primary" data-anpdf="${y}">${icSvg("clipboard")} PDF del año</button></div></div>`}
+async function anualPdf(y){let J;try{J=await pdfLib()}catch(e){toast("Para el PDF hace falta internet la primera vez");return}
+  const ms=anMeses(y);
+  const doc=pdfDoc(J,"Informe anual "+y,"Resumen mes por mes y por delivery");const rows=[];const T={n:0,total:0,com:0,g:0};const por={};
+  for(const ym of ms){const r=MESRES.get(ym);if(!r){rows.push([MESN[Number(ym.slice(5))-1],"sin calcular","","","",""]);continue}T.n+=r.n;T.total+=r.total;T.com+=r.com;T.g+=r.gastos||0;
+    rows.push([MESN[Number(ym.slice(5))-1],r.n,pdfG(r.total),pdfG(r.com),pdfG(r.gastos||0),pdfG(r.com-(r.gastos||0))]);for(const[u,x]of Object.entries(r.por||{})){if(!por[u])por[u]={nome:x.nome,n:0,total:0,com:0};por[u].n+=x.n;por[u].total+=x.total;por[u].com+=x.com}}
+  let yy=pdfTabla(doc,86,["Mes","Entregas","Movimiento","Comisiones","Gastos empresa","Resultado"],rows,[1,2,3,4,5],["Total",T.n,pdfG(T.total),pdfG(T.com),pdfG(T.g),pdfG(T.com-T.g)]);
+  pdfTabla(doc,yy,["Delivery","Entregas","Total","Comisión"],Object.values(por).sort((a,b)=>b.n-a.n).map(x=>[x.nome,x.n,pdfG(x.total),pdfG(x.com)]),[1,2,3]);
+  pdfFoot(doc);await shareFile(doc.output("blob"),"TuDelivery_anual_"+y+".pdf")}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-anualy],[data-ancalc],[data-anpdf],[data-rgdpdf],[data-anual]");if(!t)return;
+  if(t.hasAttribute("data-anual")){if(!t.closest("#layer")&&S.owner)openAnual();return}
+  if(t.dataset.anualy){drawAnual(Number(t.dataset.anualy));return}
+  if(t.dataset.anpdf){t.disabled=true;try{await anualPdf(Number(t.dataset.anpdf))}finally{t.disabled=false}return}
+  if(t.dataset.ancalc){const ym=t.dataset.ancalc;t.textContent="Calculando…";t.disabled=true;const{from,to}=mesRange(ym);try{await rangeData(from,to)}catch(err){}drawAnual(Number(ym.slice(0,4)));return}
+  if(t.dataset.rgdpdf&&RGG){const g=RGG.l[Number(t.dataset.rgdpdf)];if(!g)return;t.disabled=true;try{await doPdf(RGG.from,RGG.to,RGG.from+"_al_"+RGG.to,g.k)}finally{t.disabled=false}}});
 async function shareFile(blob,name){try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==="AbortError")return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
 
@@ -4811,8 +4894,10 @@ layer.addEventListener("click",async e=>{
   if(t.dataset.cumf){const i=document.getElementById("cum-f");if(i)i.value=i.value===t.dataset.cumf?"":t.dataset.cumf;return}
   if(t.dataset.cumedit){const c=cumpleL.find(x=>x.id===t.dataset.cumedit);if(!c)return;openCumple();const n=document.getElementById("cum-n");n.value=c.n;document.getElementById("cum-f").value=c.f||"";document.getElementById("cum-d").value=String(Number(c.md.slice(3)));document.getElementById("cum-m").value=String(Number(c.md.slice(0,2)));const b=layer.querySelector("[data-cumsave]");b.dataset.cumsave=c.id;b.dataset.cumu=c.u||"";b.textContent="Guardar cambios";return}
   if(t.dataset.cumdel){if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="¿seguro?";return}await saveCumpleList(cumpleL.filter(c=>c.id!==t.dataset.cumdel),"Cumpleaños quitado");openCumple();return}
-  if(t.dataset.expm){layer.querySelectorAll("[data-expm]").forEach(b=>b.classList.toggle("on",b===t));const i=document.getElementById("exp-m");if(i)i.value=t.dataset.expm;return}
-  if(t.hasAttribute("data-expgo")){const i=document.getElementById("exp-m");const ym=(i&&i.value)||keyOf(new Date()).slice(0,7);t.disabled=true;doExport(ym).finally(()=>{t.disabled=false});return}
+  if(t.dataset.expr){openExport(t.dataset.expr);return}
+  if(t.hasAttribute("data-expgo")){const r=expSel();if(!r)return;t.disabled=true;doExport(r.from,r.to,r.tag).finally(()=>{t.disabled=false});return}
+  if(t.hasAttribute("data-exppdf")){const r=expSel();if(!r)return;t.disabled=true;doPdf(r.from,r.to,r.tag).finally(()=>{t.disabled=false});return}
+  if(t.hasAttribute("data-anual")){openAnual();return}
   if(t.dataset.auxpick){saveAuxQuien(t.dataset.auxpick);return}
   if(t.hasAttribute("data-auxsave")){saveAuxQuien((document.getElementById("aux-n")||{}).value);return}
   if(t.dataset.aux){const u=t.dataset.aux,on=t.dataset.on==="1";try{S.people.set(u,{...(S.people.get(u)||{}),aux:on});await db.doc("turnos/"+u).set({aux:on},{merge:true});toast(on?personName(u)+" ahora es auxiliar: sin horario y acerto en el día":personName(u)+" ahora es fijo");openEquipo();render(true)}catch(err){toast("No se guardó.")}return}
