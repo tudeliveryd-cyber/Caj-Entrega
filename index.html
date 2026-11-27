@@ -2551,7 +2551,7 @@ function bkpBox(){if(S.mode!=="db"||!isRealOwner||S.dia!==today()||Number(today(
   return `<div class="bkp-box">${icSvg("chart")}<span><b>Respaldo de ${MESES[Number(ym.slice(5))-1]}</b><small>Bajá el Excel del mes pasado y guardalo (en Archivos o mandátelo por WhatsApp). Si algo pasa, tenés todo.</small></span>
     <div class="bkp-act"><button type="button" class="primary small" data-bkpgo="${ym}">Bajar Excel</button><button type="button" class="linkbtn small-link" data-bkpok="${ym}">ya lo hice</button></div></div>`}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("button");if(!t)return;
-  if(t.dataset.bkpgo){openExport();const b=layer.querySelector(`[data-expm="${t.dataset.bkpgo}"]`);if(b)b.click();return}
+  if(t.dataset.bkpgo){openExport("mesPas");return}
   if(t.dataset.bkpok){try{localStorage.setItem("caixa_bkp_"+t.dataset.bkpok,"1")}catch(err){}render(true);return}});
 /* lo secundario del día (clima, puntos, destacados, cumpleaños del mes) va junto en "Más del día" para que la pantalla no quede cargada */
 function masDia(){const op=(()=>{try{return localStorage.getItem("caixa_masdia")==="1"}catch(e){return false}})();const cm=cumpleBox("mes"),de=destacadosBox();
@@ -4196,7 +4196,7 @@ async function doExport(from,to,tag){const st=document.getElementById("exp-st");
   const file="TuDelivery_"+tag+".xlsx";
   say("Armando la planilla…");
   try{const blob=makeXlsx([{name:"Deliverys",rows:hDel,w:[22,10,15,10,14,12,13,12,12,11,12,17,26,15,15],money:[4,5,6,7,8,10,11,12]},{name:"Entregas",rows:hEnt,w:[11,7,18,14,24,13,13,12,9,14,28],money:[6,7]},{name:"Por día",rows:hDia,w:[10,9,14,12,15,15],money:[2,3,4,5]},{name:"Gastos",rows:hGas,w:[10,18,16,12,28],money:[3]},{name:"Caja",rows:hCaj,w:[10,18,13,14,14,12,9],money:[2,3,4,5]}]);
-    await shareFile(blob,file);try{if(/^\d{4}-\d{2}$/.test(tag))localStorage.setItem("caixa_bkp_"+tag,String(Date.now()))}catch(e){}say("Listo ✓ "+plural(T.n,"entrega")+" en "+file)}
+    await shareFile(blob,file);try{const ym=from.slice(0,7);if(from===ym+"-01"&&to===mesRange(ym).to)localStorage.setItem("caixa_bkp_"+ym,String(Date.now()))}catch(e){}say("Listo ✓ "+plural(T.n,"entrega")+" en "+file)}
   catch(e){say("No se pudo armar la planilla. Probá de nuevo.")}}
 /* PDF: se arma en el celular con jsPDF (se baja solo la primera vez que se usa) */
 let PDFLIB=null;
