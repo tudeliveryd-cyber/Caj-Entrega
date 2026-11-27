@@ -1328,6 +1328,15 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 .pn-tr{display:grid;grid-template-columns:minmax(0,1.6fr) .6fr 1fr 1fr;gap:6px;align-items:center;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:right;font-size:13.5px}
 .pn-tr>:first-child{text-align:left}.pn-th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pn-nm{display:grid;min-width:0}.pn-nm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pn-nm small{color:var(--muted);font-size:11.5px}
 .seg.seg4{grid-template-columns:repeat(4,minmax(0,1fr))}.seg.seg4 button{padding:9px 4px}
+.pn-al.conf>.ic{width:24px;height:24px;color:var(--accent)}.pn-al.conf small{color:var(--muted)}
+.cf-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cf-sum>div{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:2px}.cf-sum span{font-size:12px;color:var(--muted)}.cf-sum b{font-size:17px}
+.cf-list{display:grid;gap:8px}.cf-row{display:grid;gap:8px;text-align:left;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);font:inherit;padding:12px}
+.cf-row.ok{border-left-color:#3ddc97}.cf-row.pend{border-left-color:#ffbe50}.cf-row.dif,.cf-row.cdif{border-left-color:#ff6b6b}
+.cf-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cf-top b{font-size:16px}.cf-top small{color:var(--muted)}
+.cf-st{margin-left:auto;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px;color:var(--muted)}.cf-st .ic{width:14px;height:14px}.cf-st.ok{color:#3ddc97}.cf-st.pend{color:#ffbe50}.cf-st.dif{color:#ff6b6b}
+.cf-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.cf-grid span{display:grid;font-size:11.5px;color:var(--muted)}.cf-grid b{font-size:15px;color:var(--text)}
+.cf-note{font-size:13px;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px}.cf-note.dif{color:#ff8a8a}.cf-note.pos{color:#ffbe50}.cf-note.ok{color:#3ddc97}
+.cf-ab{display:grid}.cf-ab>div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .dvm-list{display:grid}.dvm-it{display:flex;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left}
 .dvm-it .ic{width:22px;height:22px;color:var(--accent);flex:none}.dvm-it>span:nth-child(2){display:grid;flex:1}.dvm-it b{font-size:16px}.dvm-it small{color:var(--muted);font-size:13px}
 </style>
@@ -3714,7 +3723,7 @@ function viewInforme(){
   if(!PANELINI&&S.owner&&S.mode==="db"){PANELINI=true;if(infoMode==="semana")infoMode="panel"}
   if(infoMode==="panel"&&!S.owner)infoMode="semana";
   const seg=`<div class="seg${S.owner?" seg4":""}" role="group" aria-label="Informe">${[...(S.owner?[["panel","Panel"]]:[]),["semana","Semana"],["mes","Mes"],["rango",S.owner?"Período":"Personalizado"]].map(([k,l])=>`<button type="button" data-info="${k}" aria-pressed="${infoMode===k}">${l}</button>`).join("")}</div>`;
-  return seg+(S.mode==="db"&&S.owner?`<div class="info-tools"><button type="button" class="nt-open" data-export>${icSvg("chart")} Exportar Excel</button><button type="button" class="nt-open" data-extracto>${icSvg("clipboard")} Extracto cliente fijo</button><button type="button" class="nt-open" data-logs>${icSvg("clock")} Registro de cambios</button></div>`:"")+(infoMode==="panel"?viewPanel():infoMode==="semana"?viewSemana():infoMode==="rango"?viewRango():viewMes());
+  return seg+(S.mode==="db"&&S.owner?`<div class="info-tools"><button type="button" class="nt-open" data-export>${icSvg("chart")} Exportar Excel</button><button type="button" class="nt-open" data-extracto>${icSvg("clipboard")} Extracto cliente fijo</button><button type="button" class="nt-open" data-logs>${icSvg("clock")} Registro de cambios</button><button type="button" class="nt-open" data-conf="semana">${icSvg("check")} Conferencia</button></div>`:"")+(infoMode==="panel"?viewPanel():infoMode==="semana"?viewSemana():infoMode==="rango"?viewRango():viewMes());
 }
 /* ===== Panel del dueño: resumen de toda la empresa (solo lectura; usa los mismos cálculos de siempre) ===== */
 const allRange=(a,b)=>[...new Map([...S.old,...S.items]).entries()].filter(([,d])=>!isCamino(d)&&d.dia>=a&&d.dia<=b);
@@ -3763,13 +3772,52 @@ function viewPanel(){const t=today();const P=pnPeriodos();
   const dt=g=>new Set(g.list.map(([,d])=>d.dia)).size;
   return `<div class="pn">
     <div class="pn-team"><div><b class="num">${conHoy.size}</b><span>trabajaron hoy</span></div><div><b class="num">${turno.length}</b><span>en turno ahora</span></div><div><b class="num">${gente.length}</b><span>en el equipo</span></div>${caminoN?`<div><b class="num">${caminoN}</b><span>en camino</span></div>`:""}</div>
-    <section class="pn-sec"><h3>Para revisar</h3>${alertas||`<div class="pn-ok">${icSvg("check")} Todo al día: no hay cajas abiertas, deudas ni pedidos pendientes.</div>`}</section>
+    <section class="pn-sec"><h3>Para revisar</h3><button type="button" class="pn-al conf" data-conf="semana">${icSvg("check")}<span><b>Conferencia de la semana</b><br><small>Debía, liquidado, caja contada y diferencias por delivery</small></span><span class="caja-go">›</span></button>${alertas||`<div class="pn-ok">${icSvg("check")} Todo al día: no hay cajas abiertas, deudas ni pedidos pendientes.</div>`}</section>
     <div class="pn-cards">${P.map(card).join("")}</div>
     ${fil.length?`<section class="pn-sec"><h3>Desempeño del mes</h3><div class="pn-tab"><div class="pn-tr pn-th"><span>Delivery</span><span>Entregas</span><span>Total</span><span>Comisión</span></div>
       ${fil.map((g,i)=>{const pv=prev.get(g.k)||0;const dts=dt(g);return `<button type="button" class="pn-tr" ${String(g.k).startsWith("n:")?"":`data-pnver="${esc(g.k)}"`}><span class="pn-nm"><b>${i+1}. ${esc(g.name)}</b><small>${plural(dts,"día")} · ${dts?Math.round(g.s.n/dts*10)/10:0} por día ${pnDelta(g.s.n,pv)}</small></span><b class="num">${g.s.n}</b><span class="num">${gs(g.s.total)}</span><span class="num">${gs(g.s.com)}</span></button>`}).join("")}</div>
       <small class="hint">La flecha compara con los mismos días del mes pasado. Tocá un nombre para ver su día.</small></section>`:""}
   </div>`}
 var PNLOAD={};
+/* ===== Conferencia financiera: por delivery y por día, lo que debía, lo liquidado, la caja contada y las diferencias.
+   Solo lee los datos; no cambia ninguna cuenta. ===== */
+var CFR="semana";
+function cfRango(k){const t=today();const lun=weekStart(t);const d=fromKey(t);
+  return({hoy:[t,t,"Hoy"],ayer:[addDays(t,-1),addDays(t,-1),"Ayer"],semana:[lun,t,"Esta semana"],semPas:[addDays(lun,-7),addDays(lun,-1),"Semana pasada"],mes:[t.slice(0,8)+"01",t,"Este mes"]})[k]}
+function cfFilas(from,to){const by=new Map();for(const[,d]of allRange(from,to)){if(isLegacy(d))continue;const k=d._u+"|"+d.dia;if(!by.has(k))by.set(k,[]);by.get(k).push([0,d])}
+  for(const[k,c]of cajas){if(!c||!c.cierraEm)continue;const[u,dia]=k.split("|");if(dia>=from&&dia<=to&&!by.has(k))by.set(k,[])}
+  const out=[];for(const[k,l]of by){const[u,dia]=k.split("|");if(u===S.me&&isRealOwner)continue;const st=stats(l);const pg=pagoOf(u,dia);const c=cajaOf(u,dia)||{};
+    const cajaDif=c.cierraEm&&c.esp!=null&&c.cierra!=null?(c.cierra-c.esp):null;
+    const liqDif=pg?Math.abs(st.saldo)-(pg.monto||0):0;
+    const estado=!st.saldo&&!pg?"sin":pg?(liqDif?"dif":"ok"):"pend";
+    out.push({u,dia,st,pg,c,cajaDif,liqDif,estado})}
+  return out.sort((a,b)=>a.dia<b.dia?1:a.dia>b.dia?-1:(personName(a.u)||"").localeCompare(personName(b.u)||""))}
+function openConf(k){if(k)CFR=k;const[from,to,lab]=cfRango(CFR);const F=cfFilas(from,to);
+  const deb=F.filter(x=>x.st.saldo>0).reduce((a,x)=>a+x.st.saldo,0),leDebe=F.filter(x=>x.st.saldo<0).reduce((a,x)=>a-x.st.saldo,0);
+  const liq=F.filter(x=>x.pg).reduce((a,x)=>a+(x.pg.sentido==="recibe"?0:(x.pg.monto||0)),0);
+  const pend=F.filter(x=>x.estado==="pend").reduce((a,x)=>a+Math.max(0,x.st.saldo),0);
+  const nDif=F.filter(x=>x.estado==="dif"||(x.cajaDif!=null&&x.cajaDif!==0)).length;
+  const abonos=[...movs.values()].filter(m=>m.tipo==="abono"&&m.em&&keyOf(new Date(m.em))>=from&&keyOf(new Date(m.em))<=to);const abT=abonos.reduce((a,m)=>a+(m.monto||0),0);
+  const sinCaja=F.filter(x=>x.st.n&&!x.c.cierraEm&&x.dia<today()).length;
+  const est=x=>x.estado==="ok"?`<span class="cf-st ok">${icSvg("check")} Liquidado</span>`:x.estado==="dif"?`<span class="cf-st dif">${icSvg("alert")} Cambió después de liquidar</span>`:x.estado==="pend"?`<span class="cf-st pend">Pendiente</span>`:`<span class="cf-st">Sin saldo</span>`;
+  const fila=x=>{const nm=esc((personName(x.u)||"").split(" ")[0]);
+    return `<button type="button" class="cf-row ${x.estado} ${x.cajaDif?"cdif":""}" data-bgo="${x.dia}|${esc(x.u)}"><div class="cf-top"><b>${nm}</b><small>${["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"][fromKey(x.dia).getDay()]} ${ddmm(x.dia)}</small>${est(x)}</div>
+      <div class="cf-grid"><span>Entregas<b class="num">${x.st.n}</b></span><span>Cobrado<b class="num">${gs(x.st.total)}</b></span>
+      <span>${x.st.saldo>=0?"Debía a la empresa":"La empresa le debía"}<b class="num ${x.st.saldo>0?"c-due":x.st.saldo<0?"c-cash":""}">${gs(Math.abs(x.st.saldo))}</b></span>
+      <span>Liquidado<b class="num">${x.pg?gs(x.pg.monto||0):"—"}</b></span></div>
+      ${x.liqDif?`<div class="cf-note dif">Se liquidaron ${gs(x.pg.monto||0)} pero hoy el día da ${gs(Math.abs(x.st.saldo))}: diferencia de <b>${gs(Math.abs(x.liqDif))}</b> (se cargó, corrigió o borró algo después).</div>`:""}
+      ${x.c.cierraEm?(x.cajaDif?`<div class="cf-note ${x.cajaDif<0?"dif":"pos"}">Caja: contó ${gs(x.c.cierra)} y tenía que haber ${gs(x.c.esp)} · ${x.cajaDif<0?"faltan":"sobran"} <b>${gs(Math.abs(x.cajaDif))}</b></div>`:`<div class="cf-note ok">Caja cerrada sin diferencia (${gs(x.c.cierra||0)})</div>`):(x.st.n&&x.dia<today()?`<div class="cf-note">Caja sin cerrar</div>`:"")}
+    </button>`};
+  edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Conferencia">${sheetHead("Conferencia")}
+    <div class="chips">${["hoy","ayer","semana","semPas","mes"].map(k=>`<button type="button" class="chip ${CFR===k?"on":""}" data-cfr="${k}">${cfRango(k)[2]}</button>`).join("")}</div>
+    <p class="hint" style="margin:0">${lab}: ${from===to?ddmm(from):ddmm(from)+" al "+ddmm(to)}. Lo que cada delivery debía por día, lo que ya se liquidó, la caja que contó y las diferencias. Tocá una fila para ver ese día.</p>
+    <div class="cf-sum"><div><span>Debían a la empresa</span><b class="num c-due">${gs(deb)}</b></div><div><span>Ya liquidado</span><b class="num">${gs(liq)}</b></div>
+      <div><span>Falta liquidar</span><b class="num ${pend?"c-due":""}">${gs(pend)}</b></div><div><span>Con diferencia</span><b class="num ${nDif?"c-due":""}">${nDif}</b></div>
+      ${leDebe?`<div><span>La empresa les debía</span><b class="num c-cash">${gs(leDebe)}</b></div>`:""}${abT?`<div><span>Pagos parciales registrados</span><b class="num">${gs(abT)}</b></div>`:""}${sinCaja?`<div><span>Días sin cerrar caja</span><b class="num c-due">${sinCaja}</b></div>`:""}</div>
+    ${F.length?`<div class="cf-list">${F.map(fila).join("")}</div>`:`<div class="empty">No hay movimientos en este período.</div>`}
+    ${abonos.length?`<div class="lbl">Pagos parciales del período (Registrar pago)</div><div class="cf-ab">${abonos.sort((a,b)=>b.em-a.em).map(m=>`<div><span>${ddmm(keyOf(new Date(m.em)))} · ${esc((personName(m._u)||"").split(" ")[0])}${m.nota?" · "+esc(m.nota):""}</span><b class="num">${gs(m.monto)}</b></div>`).join("")}</div>`:""}
+  </div></div>`}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-cfr],[data-conf]");if(!t||!S.owner)return;openConf(t.dataset.cfr||t.dataset.conf||CFR)});
 function cajaCerradaDe(u,dia){const c=cajas.get(u+"|"+dia);if(c&&c.cierraEm)return true;const p=S.people.get(u)||{};return !!(p.cierre&&p.cierre.dia===dia)||!!pagoOf(u,dia)}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pngo],[data-pnver]");if(!t||!S.owner)return;
   if(t.dataset.pnver){S.filter=t.dataset.pnver;S.tab="dia";render(true);window.scrollTo(0,0);return}
