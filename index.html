@@ -1342,6 +1342,10 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 .anul-it .anul-h{display:flex;justify-content:space-between;gap:8px}.anul-it s{color:var(--muted)}.anul-it small{color:var(--muted)}
 .an-list{display:grid;gap:4px}.an-row{display:grid;grid-template-columns:92px 1fr auto auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .an-bar{height:8px;border-radius:6px;background:var(--surface-2,rgba(255,255,255,.06));overflow:hidden}.an-bar i{display:block;height:100%;background:linear-gradient(90deg,#a779ff,#7c4dff);border-radius:6px}.an-row small{color:var(--muted);min-width:86px;text-align:right}
+.rk-per2{flex-wrap:wrap}.rk-evo{font-size:11.5px;font-weight:700;margin-left:6px;color:var(--muted)}.rk-evo.up{color:#3ddc97}.rk-evo.down{color:#ff6b6b}.rk-evo.new{color:var(--accent)}
+.rk-dest{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:12px 14px}.rk-pod{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:8px;margin-top:8px}
+.rk-pd{display:grid;justify-items:center;gap:4px;padding:10px 6px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent);text-align:center}.rk-pd .av{width:42px;height:42px}
+.rk-pd.p1{padding-top:22px;background:color-mix(in srgb,#e8b93a 16%,transparent)}.rk-pd b{font-size:14px}.rk-pd span{font-size:20px;font-weight:800}.rk-pd i{font-style:normal;font-size:12px;color:var(--muted);font-weight:700}
 .dvm-list{display:grid}.dvm-it{display:flex;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left}
 .dvm-it .ic{width:22px;height:22px;color:var(--accent);flex:none}.dvm-it>span:nth-child(2){display:grid;flex:1}.dvm-it b{font-size:16px}.dvm-it small{color:var(--muted);font-size:13px}
 </style>
@@ -1478,7 +1482,7 @@ async function unPago(u,dia){S.pagos.delete(u+"|"+dia);if(db)await db.doc("liq/"
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{checkAutoInicio();heartbeat(true)}catch(e){}},800);const el=document.getElementById("clock");if(el&&!document.hidden){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}});
 window.addEventListener("scroll",()=>{document.body.classList.toggle("compact",window.scrollY>40)},{passive:true});
 /* aviso de versión nueva: compara con version.txt publicado junto con la app */
-const APPV="226";
+const APPV="227";
 function checkVersion(){try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=(v||"").trim();if(!v||v===APPV)return;
   if(document.getElementById("upd-banner"))return;const b=document.createElement("div");b.id="upd-banner";b.className="net-banner upd";
   b.innerHTML=`✨ Hay una versión nueva de la app. <button type="button" class="linkbtn" style="color:#fff">Actualizar ahora</button>`;
@@ -4456,27 +4460,48 @@ function openResp(k){const x=sols.get(k);if(!x)return;edit=null;
     <div class="field"><label for="r-txt">Respuesta</label><textarea id="r-txt" rows="3" placeholder="Ej.: retirá el certificado el viernes en la oficina">${esc(x.respuesta||"")}</textarea></div>
     <button type="button" class="primary" data-rsave="${esc(k)}">Guardar respuesta</button></div></div>`}
 async function setSol(k,patch){const x=sols.get(k);if(!x)return;await db.doc("turnos/"+x._u+"/solicitudes/"+x._id).update({...patch,actualizado:Date.now()})}
+/* períodos del ranking y el período anterior para comparar la posición */
+var RKK="7";
+function rkRango(k){const t=today(),d=fromKey(t),lun=weekStart(t),nd=Math.round((fromKey(t)-fromKey(lun))/864e5);
+  const m1=t.slice(0,8)+"01",pm1=keyOf(new Date(d.getFullYear(),d.getMonth()-1,1)),pmFin=keyOf(new Date(d.getFullYear(),d.getMonth(),0));
+  const pmT=(()=>{const x=keyOf(new Date(d.getFullYear(),d.getMonth()-1,d.getDate()));return x>pmFin?pmFin:x})();
+  return({hoy:{from:t,to:t,pf:addDays(t,-1),pt:addDays(t,-1),l:"hoy",vs:"ayer"},"7":{from:addDays(t,-6),to:t,pf:addDays(t,-13),pt:addDays(t,-7),l:"en los últimos 7 días",vs:"los 7 días anteriores"},
+    sem:{from:lun,to:t,pf:addDays(lun,-7),pt:addDays(lun,-7+nd),l:"esta semana (desde el lunes)",vs:"la semana pasada"},"30":{from:addDays(t,-29),to:t,pf:addDays(t,-59),pt:addDays(t,-30),l:"en los últimos 30 días",vs:"los 30 días anteriores"},
+    mes:{from:m1,to:t,pf:pm1,pt:pmT,l:"este mes",vs:"el mes pasado"},ano:{from:t.slice(0,4)+"-01-01",to:t,pf:null,pt:null,l:"en el año",vs:""}})[k]||null}
+function rkCuenta(from,to){if(S.mode!=="db")return groups(listRange(from,to)).map(g=>({u:g.k,nome:g.name,n:g.s.n}));
+  return[...rank.entries()].filter(([u])=>!String(u).startsWith("_")&&!isBaja(u)).map(([u,r])=>{let n=0;for(const[k,c]of Object.entries(r.dias||{}))if(k>=from&&k<=to)n+=c;return{u,nome:r.nome||"Delivery",n}})}
+function rkAno(){const y=today().slice(0,4);const por={};const ym0=today().slice(0,7);
+  for(const[ym,r]of MESRES){if(!ym.startsWith(y)||ym===ym0)continue;for(const[u,x]of Object.entries(r.por||{})){if(!por[u])por[u]={u,nome:x.nome,n:0};por[u].n+=x.n}}
+  for(const x of rkCuenta(ym0+"-01",today())){if(!por[x.u])por[x.u]={u:x.u,nome:x.nome,n:0};por[x.u].n+=x.n}return Object.values(por)}
+var RKANO=false;
 function viewRanking(){
-  const t=today();const from=addDays(t,-(rankRange-1));
-  let rows;
-  if(S.mode!=="db"){rows=groups(listRange(from,t)).map(g=>({u:g.k,nome:g.name,n:g.s.n}))}
-  else{rows=[...rank.entries()].map(([u,r])=>{let n=0;for(const[k,c]of Object.entries(r.dias||{}))if(k>=from&&k<=t)n+=c;return{u,nome:r.nome||"Delivery",n}})}
+  const t=today();if(RKK==="ano"&&!S.owner)RKK="7";const R=rkRango(RKK);const rankRange=RKK==="hoy"?1:RKK==="7"?7:30;const from=R.from;
+  if(RKK==="ano"&&!RKANO&&db&&S.mode==="db"){RKANO=true;db.collection("empresa/datos/meses").get().then(sn=>{for(const d of sn.docs)MESRES.set(d.id,d.data());render(true)}).catch(()=>{})}
+  let rows=RKK==="ano"?rkAno():rkCuenta(R.from,R.to);
   rows=rows.filter(r=>r.n>0||r.u===S.me).sort((a,b)=>b.n-a.n);
+  /* posición en el período anterior (para la flecha de evolución) */
+  const prevPos=new Map();if(R.pf){const pr=rkCuenta(R.pf,R.pt).filter(r=>r.n>0).sort((a,b)=>b.n-a.n);let pp=0,pl=-1;pr.forEach((r,i)=>{if(r.n!==pl){pp=i+1;pl=r.n}prevPos.set(r.u,pp)})}
   const max=Math.max(1,...rows.map(r=>r.n));const total=rows.reduce((a,r)=>a+r.n,0);
   let pos=0,last=-1;
+  const evo=(u,p)=>{if(!R.pf||!rows.length)return"";const a=prevPos.get(u);if(!a)return`<span class="rk-evo new">nuevo</span>`;const d=a-p;return d>0?`<span class="rk-evo up">▲${d}</span>`:d<0?`<span class="rk-evo down">▼${-d}</span>`:`<span class="rk-evo">=</span>`};
   const html=rows.map((r,i)=>{if(r.n!==last){pos=i+1;last=r.n}const me=r.u===S.me;
     return `<div class="rk-row${me?" me":""}"><span class="rk-pos ${pos<=3&&r.n?"top":""}">${pos}º</span>
-      <div class="rk-main"><div class="rk-name">${avatarHtml(r.nome,r.u)}<b>${esc(r.nome)}</b>${me?'<span class="pill p-transfer">vos</span>':""}</div>
+      <div class="rk-main"><div class="rk-name">${avatarHtml(r.nome,r.u)}<b>${esc(r.nome)}</b>${me?'<span class="pill p-transfer">vos</span>':""}${r.n?evo(r.u,pos):""}</div>
       <span class="rk-bar"><i style="width:${(r.n/max*100).toFixed(1)}%"></i></span></div>
       <span class="rk-n num">${r.n}<small>${r.n===1?"entrega":"entregas"}</small></span></div>`}).join("");
   return `${premiosBlock()}${S.mode==="db"?`<div class="sec pts-sec"><div class="sec-h"><h2>⭐ Premios por puntos</h2></div><div class="list">${premiosL().map(x=>`<div class="pz-row"><div class="who"><b>${esc(x.n)}</b></div><b class="num">${x.p.toLocaleString("es-PY")} pts</b></div>`).join("")}</div>${ptsReglas()}${sinPuntos(S.me)?"":ptsCard(S.me)}</div>`:""}
-  <div class="seg" role="group" aria-label="Período">${[[1,"Hoy"],[7,"7 días"],[30,"30 días"]].map(([n,l])=>`<button type="button" data-rrange="${n}" aria-pressed="${rankRange===n}">${l}</button>`).join("")}</div>
-  <div class="rk-head"><div><div class="lbl">Ranking de entregas</div><div class="big num">${total}</div></div><div class="muted-r">entregas del equipo<br>${rankRange===1?"hoy":"en los últimos "+rankRange+" días"}</div></div>
+  <div class="chips rk-per2" role="group" aria-label="Período">${[["hoy","Hoy"],["7","7 días"],["sem","Semana"],["30","30 días"],["mes","Mes"],...(S.owner?[["ano","Año"]]:[])].map(([k,l])=>`<button type="button" class="chip ${RKK===k?"on":""}" data-rrange="${k}">${l}</button>`).join("")}</div>
+  <div class="rk-head"><div><div class="lbl">Ranking de entregas</div><div class="big num">${total}</div></div><div class="muted-r">entregas del equipo<br>${R.l}</div></div>
+  ${RKK==="mes"?rkDestacados(rows):""}
+  ${R.pf&&rows.length?`<p class="hint" style="margin:0">La flecha muestra cuántos puestos subió o bajó cada uno comparado con ${R.vs}.</p>`:""}
+  ${RKK==="ano"?`<p class="hint" style="margin:0">Suma de los resúmenes de cada mes. Si falta algún mes, calculalo en Informe → Año.</p>`:""}
   ${S.owner&&S.mode==="db"?`<button type="button" class="ghost rk-sh" data-rkshare>${icSvg("send")} Compartir ranking en el grupo · semana o mes</button>`:""}
   ${rows.length&&total?`<div class="list">${html}</div>`:`<div class="empty">Todavía no hay entregas en este período. El ranking aparece cuando los deliverys registren entregas.</div>`}
   <p class="note">El ranking muestra solo la cantidad de entregas. Los montos son privados.</p>`;
 }
 
+function rkDestacados(rows){const jefe=u=>(isRealOwner&&u===S.me)||roles.socios.includes(u)||!!(rank.get(u)||{}).nop;const top=rows.filter(r=>r.n&&!jefe(r.u)).slice(0,3);if(top.length<2)return"";const ord=[top[1],top[0],top[2]].filter(Boolean);
+  return `<div class="rk-dest"><div class="lbl">Destacados del mes</div><div class="rk-pod">${ord.map(r=>{const p=top.indexOf(r)+1;return `<div class="rk-pd p${p}">${avatarHtml(r.nome,r.u)}<b>${esc((r.nome||"").split(" ")[0])}</b><span class="num">${r.n}</span><i class="num">${p}º</i></div>`}).join("")}</div></div>`}
 /* ---------- sheets ---------- */
 function closeSheet(){NAVSTK=[];NAVCUR=null;if(NE){const e=NE;if(e.titulo.trim()||ntAnyText(e))ntSave();NE=null}edit=null;LL=null;HS=null;layer.innerHTML=""}
 function openEdit(key){const d=S.items.get(key);if(!d)return;if(d.metodo==="fijo"&&S.mode==="db"&&!S.owner){toast("Las entregas de cliente fijo las carga la empresa");return}edit={key,valor:d.valor,cant:d.cant||1,producto:d.producto||0,metodo:d.metodo,cliente:d.cliente||"",obs:d.obs||"",armed:false};drawSheet()}
@@ -4760,7 +4785,7 @@ document.addEventListener("click",async e=>{
   else if(t.dataset.payall){const u=t.dataset.payall;const p=pendientes(t.dataset.from,t.dataset.to).find(x=>x.u===u);if(!p)return;
     try{for(const x of p.ds)await setPago(u,x.dia,x.s);toast(plural(p.ds.length,"día")+" marcados como pagados")}catch(err){toast("No se guardó.")}}
   else if(t.dataset.range){anotRange=Number(t.dataset.range);render(true)}
-  else if(t.dataset.rrange){rankRange=Number(t.dataset.rrange);render(true)}
+  else if(t.dataset.rrange){RKK=t.dataset.rrange;render(true)}
   else if(t.dataset.info){infoMode=t.dataset.info;render(true)}
   else if(t.dataset.mes){mesOff=Math.min(0,Math.max(-2,mesOff+Number(t.dataset.mes)));render(true)}
   else if(t.dataset.goto){S.dia=t.dataset.goto;S.tab="dia";render(true);window.scrollTo(0,0)}
