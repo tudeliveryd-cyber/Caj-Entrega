@@ -1506,7 +1506,7 @@ async function unPago(u,dia){S.pagos.delete(u+"|"+dia);if(db)await db.doc("liq/"
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{checkAutoInicio();heartbeat(true)}catch(e){}},800);const el=document.getElementById("clock");if(el&&!document.hidden){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}});
 window.addEventListener("scroll",()=>{document.body.classList.toggle("compact",window.scrollY>40)},{passive:true});
 /* aviso de versión nueva: compara con version.txt publicado junto con la app */
-const APPV="229";
+const APPV="230";
 function checkVersion(){try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=(v||"").trim();if(!v||v===APPV)return;
   if(document.getElementById("upd-banner"))return;const b=document.createElement("div");b.id="upd-banner";b.className="net-banner upd";
   b.innerHTML=`✨ Hay una versión nueva de la app. <button type="button" class="linkbtn" style="color:#fff">Actualizar ahora</button>`;
@@ -3254,6 +3254,15 @@ function cuentaDe(u){const dias=diasPend(u);const ms=[...movs.values()].filter(m
   const sd=dias.reduce((a,x)=>a+x.s.saldo,0),deu=ms.filter(m=>m.tipo==="deuda").reduce((a,m)=>a+m.monto,0),abo=ms.filter(m=>m.tipo==="abono").reduce((a,m)=>a+m.monto,0);
   const old=dias.length?Math.floor((Date.now()-fromKey(dias[0].dia).getTime())/864e5):0;
   return{dias,ms,sd,deu,abo,saldo:sd+deu-abo,old}}
+/* Al saldar días, los pagos parciales ya registrados cubren esos días primero (del más viejo al más nuevo).
+   Así el mismo dinero no se descuenta dos veces: el día queda pagado y el pago parcial se consume. */
+async function consumirAbonos(u,monto){let resta=Math.round(monto);if(resta<=0)return 0;let usado=0;
+  const abs=[...movs.values()].filter(m=>m._u===u&&m.abierto&&m.tipo==="abono").sort((a,b)=>(a.em||0)-(b.em||0));
+  for(const m of abs){if(resta<=0)break;const ref=db.collection("liq/"+u+"/movs").doc(m._id);
+    if(m.monto<=resta){resta-=m.monto;usado+=m.monto;movs.delete(u+"|"+m._id);await sendW(ref.set({abierto:false,cerradoEm:Date.now(),usadoEnDias:true},{merge:true}))}
+    else{const nuevo=m.monto-resta;usado+=resta;resta=0;movs.set(u+"|"+m._id,{...m,monto:nuevo,montoOrig:m.montoOrig||m.monto});await sendW(ref.set({monto:nuevo,montoOrig:m.montoOrig||m.monto},{merge:true}))}}
+  return usado}
+function faltaCobrar(u,dias){const sm=dias.reduce((a,x)=>a+x.s.saldo,0);if(sm<=0)return sm;const abo=cuentaDe(u).abo;return Math.max(0,sm-abo)}
 /* anotados que cargó un delivery: el dueño confirma si la plata entró a la cuenta de la empresa */
 function confList(){return allItems().filter(([,d])=>d.metodo==="anotado"&&d.conf==="pend"&&!isCamino(d)).sort((a,b)=>(a[1].criadoEm||0)-(b[1].criadoEm||0))}
 function confBox(){if(S.mode!=="db"||!S.owner||!showEmp())return"";const l=confList();if(!l.length)return"";const tot=l.reduce((a,[,d])=>a+(d.valor||0),0);
@@ -3285,7 +3294,7 @@ function openCuenta(u){edit=null;const c=cuentaDe(u);const ro=!S.owner;
     ${ro?(c.saldo>0?`<button type="button" class="primary" data-pagarqr>${icSvg("qr")} Pagar con QR · ${gs(c.saldo)}</button>`:"")+`<p class="hint" style="margin:0">${c.saldo>0?"Pagá escaneando el QR de la empresa y avisá: cuando la empresa confirme, se descuenta acá.":"Cuando registren tu pago, se descuenta acá."}</p>`:""}<div class="cta-acts" ${ro?"hidden":""}><button type="button" class="small pay" data-movnew="${esc(u)}|abono">+ Registrar pago</button><button type="button" class="small" data-movnew="${esc(u)}|deuda">+ Deuda anterior / préstamo</button></div>
     ${ro?"":`<a class="wa-big" href="${esc(cuentaWa(u,c))}" target="_blank" rel="noopener">📲 Enviar estado de cuenta</a>`}
     ${S.owner&&!ro&&S.mode==="db"?`<button type="button" class="ghost fc-open" data-fech="${esc(u)}">${icSvg("check")} Cierre y conferencia</button>`:""}
-    ${!ro&&c.dias.some(x=>x.dia<today())?(()=>{const ant=c.dias.filter(x=>x.dia<today());const sm=ant.reduce((a,x)=>a+x.s.saldo,0);return `<button type="button" class="primary hasta-ayer" data-hastaayer="${esc(u)}">${icSvg("checkc")} Pagó hasta ayer · ${plural(ant.length,"día")} · ${gs(Math.abs(sm))}</button>`})():""}
+    ${!ro&&c.dias.some(x=>x.dia<today())?(()=>{const ant=c.dias.filter(x=>x.dia<today());const sm=ant.reduce((a,x)=>a+x.s.saldo,0);return `<button type="button" class="primary hasta-ayer" data-hastaayer="${esc(u)}">${icSvg("checkc")} Pagó hasta ayer · ${plural(ant.length,"día")} · ${gs(Math.abs(sm))}</button>${sm>0&&c.abo>0?`<p class="hint" style="margin:0">Ya registró pagos por ${gs(c.abo)}: se usan primero. ${faltaCobrar(u,ant)>0?"Falta cobrar "+gs(faltaCobrar(u,ant))+".":"No hay que cobrar nada más; sobra "+gs(c.abo-sm)+" a su favor."}</p>`:""}`})():""}
     ${!ro&&(c.dias.length||c.ms.length)?`<button type="button" class="ghost" data-saldar="${esc(u)}">✓ Saldar todo (queda en cero)</button>`:""}
     ${ro?"":`<p class="hint" style="margin:0">Pago parcial: registrá lo que pagó y el saldo baja. <b>Pagó hasta ayer</b> salda todos los días anteriores y deja el de hoy. <b>Pagó este día</b> salda solo ese día y deja los otros pendientes. “Saldar todo” marca todos los días como pagados y cierra la cuenta.</p>`}</div></div>`}
 function openMovNew(u,tipo){edit=null;layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog">${sheetHead((tipo==="abono"?"💵 Registrar pago de ":"📌 Deuda de ")+esc(personName(u)))}
@@ -5186,10 +5195,10 @@ layer.addEventListener("click",async e=>{
     try{await sendW(db.collection("liq/"+u+"/movs").doc(id).delete());toast("Quitado")}catch(err){toast("No se guardó.")}return}
   if(t.dataset.hastaayer){const u=t.dataset.hastaayer;const ant=cuentaDe(u).dias.filter(x=>x.dia<today());if(!ant.length)return;
     if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo: salda hasta el "+ddmm(addDays(today(),-1));return}
-    try{for(const x of ant)await setPago(u,x.dia,x.s);render(true);openCuenta(u);toast("Saldado hasta ayer · "+plural(ant.length,"día"))}catch(err){toast("No se guardó.")}return}
+    try{const sm=ant.reduce((a,x)=>a+x.s.saldo,0);for(const x of ant)await setPago(u,x.dia,x.s);const us=await consumirAbonos(u,sm);render(true);openCuenta(u);toast("Saldado hasta ayer · "+plural(ant.length,"día")+(us?" · usó pagos de "+gs(us):""))}catch(err){toast("No se guardó.")}return}
   if(t.dataset.diapaga){const[u,dia]=t.dataset.diapaga.split("|");const x=cuentaDe(u).dias.find(y=>y.dia===dia);if(!x)return;
     if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo para confirmar "+ddmm(dia);return}
-    try{await setPago(u,dia,x.s);render(true);openCuenta(u);toast(ddmm(dia)+" saldado · "+gs(Math.abs(x.s.saldo)))}catch(err){toast("No se guardó.")}return}
+    try{await setPago(u,dia,x.s);const us=await consumirAbonos(u,x.s.saldo);render(true);openCuenta(u);toast(ddmm(dia)+" saldado"+(us?" · usó pagos de "+gs(us):" · "+gs(Math.abs(x.s.saldo))))}catch(err){toast("No se guardó.")}return}
   if(t.dataset.saldar){const u=t.dataset.saldar;if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="¿Seguro? Tocá de nuevo para dejar en cero";return}
     const c=cuentaDe(u);closeSheet();try{for(const x of c.dias)await setPago(u,x.dia,x.s);
       for(const m of c.ms){movs.delete(u+"|"+m._id);await sendW(db.collection("liq/"+u+"/movs").doc(m._id).set({abierto:false,cerradoEm:Date.now()},{merge:true}))}
