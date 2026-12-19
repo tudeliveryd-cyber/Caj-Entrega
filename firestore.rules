@@ -1,5 +1,5 @@
 rules_version = '2';
-// Caja de Entregas · Tu Delivery · reglas v231
+// Caja de Entregas · Tu Delivery · reglas v232
 // Principio: el delivery solo escribe lo suyo y nunca toca su cuenta; nadie borra un movimiento financiero
 // desde la app: se anula (queda el original) o, en un traspaso de cuenta, se archiva antes de mover.
 service cloud.firestore {
@@ -110,10 +110,16 @@ service cloud.firestore {
         allow create, update: if isAdmin() || (isMe(uid) && approved(uid));
         allow delete: if isAdmin() || (isMe(uid) && approved(uid));
       }
+      // v232 · avisos de "sin permiso" que el app del delivery deja para el Panel del dueño: se agregan, no se editan ni se borran
+      match /alertas/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create: if isAdmin() || (isMe(uid) && approved(uid) && request.resource.data.get('tipo', '') == 'permiso');
+        allow update, delete: if false;
+      }
       // Transferencias por cobrar, chat, foto y demás datos de trabajo del propio delivery (sin cambios)
       match /{sub}/{id} {
         allow read: if sub != 'privado' && (isAdmin() || isMe(uid));
-        allow write: if !(sub in ['privado', 'entregas', 'log', 'cambios', 'solicitudes', 'ocur', 'caja', 'gastos'])
+        allow write: if !(sub in ['privado', 'entregas', 'log', 'cambios', 'solicitudes', 'ocur', 'caja', 'gastos', 'alertas'])
                      && (isAdmin() || (isMe(uid) && approved(uid)));
       }
     }

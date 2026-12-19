@@ -198,6 +198,24 @@ await env.withSecurityRulesDisabled(async c => {
     (vivosViejo === 0 && vivosNuevo === docsV.length && archivados === docsV.length && histViejo === 1) ? Promise.resolve() : Promise.reject(new Error("conteo distinto")), "permitido");
 });
 
+G("Avisos de permiso (v232)");
+await ok("delivery deja un aviso de permiso", setDoc(doc(gabi, "turnos/gabi/alertas/a1"), { tipo: "permiso", em: 1, ver: "232" }));
+await no("delivery deja otro tipo de aviso", setDoc(doc(gabi, "turnos/gabi/alertas/a2"), { tipo: "otro", em: 1 }));
+await no("delivery borra su aviso", deleteDoc(doc(gabi, "turnos/gabi/alertas/a1")));
+await no("delivery edita su aviso", updateDoc(doc(gabi, "turnos/gabi/alertas/a1"), { em: 2 }));
+await no("Juan deja un aviso en la cuenta de Gabi", setDoc(doc(juan, "turnos/gabi/alertas/a3"), { tipo: "permiso", em: 1 }));
+await ok("dueño lee los avisos", getDoc(doc(dueno, "turnos/gabi/alertas/a1")));
+await no("Juan lee los avisos de Gabi", getDoc(doc(juan, "turnos/gabi/alertas/a1")));
+
+G("Transferencia retomada después de cortarse (v232)");
+await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+  await setDoc(doc(f, "turnos/viejo2"), { nome: "Ana", aprobado: true, sinApp: true });
+  for (const i of [0, 1, 2]) await setDoc(doc(f, "turnos/viejo2/entregas/w" + i), { valor: 10000, metodo: "efectivo", dia: "2026-11-02" });
+  await setDoc(doc(f, "archivo/viejo2/entregas/w0"), { valor: 10000, metodo: "efectivo", dia: "2026-11-02", _arq: { de: "turnos/viejo2/entregas/w0" } }); });
+await no("reintento que reescribe lo ya archivado es rechazado (por eso el app v232 lo saltea)", setDoc(doc(dueno, "archivo/viejo2/entregas/w0"), { valor: 10000 }));
+await ok("reintento archiva solo lo que faltaba", (async () => { const b = writeBatch(dueno); for (const i of [1, 2]) b.set(doc(dueno, "archivo/viejo2/entregas/w" + i), { valor: 10000, _arq: { de: "turnos/viejo2/entregas/w" + i } }); await b.commit() })());
+await ok("y después borra lo vivo ya archivado", (async () => { const b = writeBatch(dueno); for (const i of [0, 1, 2]) b.delete(doc(dueno, "turnos/viejo2/entregas/w" + i)); await b.commit() })());
+
 G("Compatibilidad: lo que hace el app v230 con las reglas nuevas");
 await ok("v230 delivery: carga entrega (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c230"), E()));
 await ok("v230 delivery: anotado nace pendiente (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c231"), E({ metodo: "anotado", conf: "pend" })));
