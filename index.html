@@ -1822,7 +1822,7 @@ function startDemo(modo){
   const user={uid:me,email:"demo@tudelivery",emailVerified:true,getIdToken(){return Promise.resolve("")},reload(){return Promise.resolve()}};
   user.sendEmailVerification=()=>Promise.resolve();
   /* solo en modo demo: acceso para las pruebas automáticas (tests/), nunca con datos reales */
-  window.__T={store,notify,S,movs,cuenta:u=>cuentaDe(u),login:m=>auth.signInWithEmailAndPassword(m,"demo"),traspaso:(a,b)=>invTraspaso(a,b),fs,noPerm:()=>noPerm(),panel:()=>viewPanel(),reglas:()=>openReglas()};
+  window.__T={store,notify,S,movs,cuenta:u=>cuentaDe(u),login:m=>auth.signInWithEmailAndPassword(m,"demo"),traspaso:(a,b)=>invTraspaso(a,b),fs,noPerm:()=>noPerm(),panel:()=>viewPanel(),reglas:()=>openReglas(),oldacc:u=>OLDACC.get(u),liquidar:(u,d)=>liquidarDias(u,d)};
   const go=()=>{auth.currentUser=user;setTimeout(()=>{hideLogin();boot(fs,user)},250)};
   auth={currentUser:null,signOut(){return Promise.resolve()},onAuthStateChanged(){},setPersistence(){},
     sendPasswordResetEmail(){return Promise.resolve()},
@@ -1977,7 +1977,25 @@ function viewEGastosList(){
 function saldoTxt(s){const dv=S.mode==="db"&&!S.owner;if(s.saldo>0)return{t:dv?"Tenés que pagar a la empresa":"Delivery paga a la empresa",v:s.saldo,c:"c-due"};if(s.saldo<0)return{t:dv?"La empresa te paga":"Empresa paga al delivery",v:-s.saldo,c:"c-cash"};return{t:"Liquidación en cero",v:0,c:""}}
 const writeTarget=()=>S.owner&&S.filter!=="all"?S.filter:S.me;
 const pctLabel=s=>s.pct?` (${s.pct}%)`:"";
-function pagoOf(u,dia){return S.pagos.get(u+"|"+dia)}
+function pagoOf(u,dia){const p=S.pagos.get(u+"|"+dia);if(p)return p;const o=OLDACC.get(u);return o&&o.pagos?o.pagos.get(dia):undefined}
+/* v233 · la app escucha solo los últimos 31 días. Un día sin liquidar más viejo que eso desaparecía de la cuenta (y del total)
+   el día que salía de la ventana. Al abrir una cuenta se leen (una vez, solo lectura) las entregas y liquidaciones de los
+   120 días anteriores a la ventana, y los días que siguen pendientes vuelven a contar en el saldo, en Saldar todo y en Pagó este día. */
+const OLDACC=new Map();const OLDDIAS=120;
+function oldHasta(){return addDays(today(),-WINDOW)}
+async function loadOldAcc(u,force){if(!db||S.mode!=="db"||!u||!(S.owner||u===S.me))return;const c=OLDACC.get(u);
+  if(c&&!force&&c.hasta===oldHasta()&&(c.st==="ok"||c.st==="cargando"||(c.st==="error"&&Date.now()-(c.em||0)<3e4)))return;
+  const hasta=oldHasta(),desde=addDays(hasta,-OLDDIAS);OLDACC.set(u,{...(c||{}),st:"cargando",hasta});
+  try{const[e,l]=await Promise.all([colFor(u).where("dia",">=",desde).where("dia","<",hasta).limit(5000).get(),db.collection("liq/"+u+"/dias").where("dia",">=",desde).where("dia","<",hasta).limit(1000).get()]);
+    const items=new Map();for(const d of e.docs){const x=d.data();if(x.anulada||isCamino(x)||isLegacy(x)||!x.dia||x.dia>=hasta)continue;if(!items.has(x.dia))items.set(x.dia,[]);items.get(x.dia).push([0,{...x,_u:u,_id:d.id}])}
+    const pagos=new Map();for(const d of l.docs){const x=d.data();if(!x.anulado&&d.id<hasta)pagos.set(d.id,x)}
+    OLDACC.set(u,{st:"ok",items,pagos,desde,hasta,lleno:e.size>=5000});render(true);oldReabrir(u)}
+  catch(err){OLDACC.set(u,{st:"error",hasta,em:Date.now()});render(true);oldReabrir(u)}}
+var CTA_OPEN=null;function oldReabrir(u){try{if(CTA_OPEN===u&&layer.querySelector('[aria-label="Cuenta"]'))openCuenta(u)}catch(e){}}
+function oldOk(u){if(S.mode!=="db"||!db)return true;const o=OLDACC.get(u);return!!o&&o.st==="ok"&&o.hasta===oldHasta()}
+function oldDias(u){const o=OLDACC.get(u);if(!o||o.st!=="ok"||o.hasta!==oldHasta())return[];const out=[];
+  for(const[dia,l]of o.items){const x=diaPend(u,dia,stats(l));if(x)out.push({...x,viejo:true})}
+  for(const[dia]of o.pagos){if(o.items.has(dia))continue;const x=diaPend(u,dia,stats([]));if(x)out.push({...x,viejo:true})}return out}
 /* lo ya liquidado de un día, con signo (+ el delivery pagó · − la empresa le pagó). Liquidaciones viejas sin "sentido": se toma el signo actual del día */
 function pagoSigned(p,saldo){const m=Math.round(p.monto||0);return p.sentido==="recibe"?-m:p.sentido==="paga"?m:(saldo<0?-m:m)}
 /* v231: si un día ya liquidado cambia (entregas nuevas, anotado confirmado después, anulaciones), se cobra o se devuelve SOLO la diferencia */
@@ -3257,7 +3275,7 @@ async function sendChat(){const ta=document.getElementById("chat-txt");if(!ta)re
 /* cuenta corriente de cada delivery: días sin liquidar + deudas anteriores − pagos parciales (liq/<uid>/movs) */
 var movs=new Map();
 function diasPend(u){const by=new Map();for(const[,d]of S.items){if(d._u!==u||isCamino(d)||isLegacy(d))continue;if(!by.has(d.dia))by.set(d.dia,[]);by.get(d.dia).push([0,d])}
-  const out=[];for(const[dia,l]of by){const x=diaPend(u,dia,stats(l));if(x)out.push(x)}for(const[k]of S.pagos){const[pu,pd]=k.split("|");if(pu!==u||by.has(pd)||pd<addDays(today(),-WINDOW))continue;const x=diaPend(u,pd,stats([]));if(x)out.push(x)}return out.sort((a,b)=>a.dia<b.dia?-1:1)}
+  const out=oldDias(u);for(const[dia,l]of by){const x=diaPend(u,dia,stats(l));if(x)out.push(x)}for(const[k]of S.pagos){const[pu,pd]=k.split("|");if(pu!==u||by.has(pd)||pd<addDays(today(),-WINDOW))continue;const x=diaPend(u,pd,stats([]));if(x)out.push(x)}return out.sort((a,b)=>a.dia<b.dia?-1:1)}
 /* cliente fijo cobrado por la empresa: NO toca la comisión del día. Abate solo la deuda del delivery (vales/adelantos)
    y lo que sobra la empresa se lo pasa. El descuento queda como un pago en su cuenta (liq/<uid>/movs, id "fj"+entrega). */
 function deudaDe(u){const ms=[...movs.values()].filter(m=>m._u===u&&m.abierto);const deu=ms.filter(m=>m.tipo==="deuda").reduce((a,m)=>a+m.monto,0),abo=ms.filter(m=>m.tipo==="abono").reduce((a,m)=>a+m.monto,0);return Math.max(0,deu-abo)}
@@ -3294,7 +3312,10 @@ function saldarPlan(u,modo){const c0=cuentaDe(u);const exHoy=modo==="exhoy";cons
   const c=exHoy?{...c0,dias:c0.dias.filter(x=>x.dia!==hoy),saldo:c0.saldo-c0.dias.filter(x=>x.dia===hoy).reduce((a,x)=>a+x.s.saldo,0)}:c0;
   const sig=JSON.stringify([modo,hoy,Math.round(c.saldo),c.dias.map(x=>[x.dia,Math.round(x.s.saldo),(x.full||x.s).total,(x.full||x.s).n]),c.ms.map(m=>[m._id,m.tipo,m.monto])]);
   return{c,exHoy,sig}}
-function openSaldarConf(u,antes){const c=cuentaDe(u);const nm=personName(u)||"el delivery";const hoyD=c.dias.find(x=>x.dia===today());
+function openSaldarConf(u,antes){CTA_OPEN=null;if(!oldOk(u)){const o=OLDACC.get(u);const err=o&&o.st==="error"&&o.hasta===oldHasta();
+    layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Saldar todo">${sheetHead("Saldar la cuenta de "+esc(personName(u)||""))}<p class="hint ${err?"warn-line":""}" style="margin:0">${err?"No se pudieron revisar los días anteriores a "+ddmm(oldHasta())+". Sin eso no se salda, para no dejar días afuera. Probá de nuevo con internet.":"Revisando días anteriores a "+ddmm(oldHasta())+"…"}</p></div></div>`;
+    if(!err)loadOldAcc(u).then(()=>{if(oldOk(u)&&layer.querySelector('[aria-label="Saldar todo"]'))openSaldarConf(u,antes)});else loadOldAcc(u,true);return}
+  const c=cuentaDe(u);const nm=personName(u)||"el delivery";const hoyD=c.dias.find(x=>x.dia===today());
   const fila=(l,v,cl)=>`<div class="cta-it"><span>${l}</span><b class="num ${cl||""}">${v}</b></div>`;
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Saldar todo">${sheetHead("Saldar la cuenta de "+esc(nm))}
   <div class="cta-big ${c.saldo>0?"due":c.saldo<0?"cash":"ok"}"><span>${c.saldo>0?"Va a cobrar":c.saldo<0?"La empresa le paga":"Sin saldo"}</span><b class="num">${gs(Math.abs(c.saldo))}</b></div>
@@ -3310,7 +3331,7 @@ function openSaldarConf(u,antes){const c=cuentaDe(u);const nm=personName(u)||"el
 function liqErr(e){const c=e&&(e.caja||(e.code==="permission-denied"?"CAMBIO":""));return c==="CAMBIO"?"Otro administrador ya liquidó o algo cambió. No se guardó nada: revisá la cuenta.":c==="YA"?"Esta cuenta ya fue saldada (otro administrador o un toque repetido). No se guardó nada.":(e&&(e.code==="unavailable"||e.code==="failed-precondition"||/offline/i.test(String(e.message||""))))?"Sin conexión: para liquidar hace falta internet. No se guardó nada.":"No se guardó."}
 function liqPlanDias(u,dias){return{modo:"dias",dias:dias.map(x=>({dia:x.dia,saldo:Math.round(x.s.saldo),full:{saldo:Math.round((x.full||x.s).saldo),total:(x.full||x.s).total},pagado:x.pagado==null?null:x.pagado})),
   consumir:[...movs.values()].filter(m=>m._u===u&&m.abierto&&m.tipo==="abono").sort((a,b)=>(a.em||0)-(b.em||0)).map(m=>({id:m._id,monto:m.monto}))}}
-async function liquidarDias(u,dias){if(db&&window.CajaLiq&&(S.mode==="db"||S.mode==="demo")){const r=await CajaLiq.liquidar(db,u,liqPlanDias(u,dias),{me:S.me||"",now:Date.now()});return r.usado}
+async function liquidarDias(u,dias){if(db&&window.CajaLiq&&(S.mode==="db"||S.mode==="demo")){const r=await CajaLiq.liquidar(db,u,liqPlanDias(u,dias),{me:S.me||"",now:Date.now()});if(dias.some(x=>x.dia<oldHasta()))loadOldAcc(u,true);return r.usado}
   let falta=0;for(const x of dias){await setPago(u,x.dia,x.full||x.s);falta+=Math.round(x.s.saldo)}return await consumirAbonos(u,falta)}
 const BUSY=new Set();async function once(k,fn){if(BUSY.has(k))return;BUSY.add(k);try{return await fn()}finally{BUSY.delete(k)}}
 /* Al saldar días, los pagos parciales ya registrados cubren esos días primero (del más viejo al más nuevo).
@@ -3340,12 +3361,14 @@ function cuentaWa(u,c){const nm=(personName(u)||"").split(" ")[0];
   return waOpen(`*Tú Delivery · Tu cuenta*\nHola ${nm} 👋\n\n${ln}\n\n*${c.saldo>0?"Saldo a pagar: "+gs(c.saldo):c.saldo<0?"La empresa te debe: "+gs(-c.saldo):"Cuenta al día ✅"}*`,u)}
 function miCuentaBox(){if(S.mode!=="db"||S.owner||S.dia!==today())return"";const c=cuentaDe(S.me);if(!c.saldo)return"";
   return `<button type="button" class="cta-mine ${c.saldo>0?"due":"cash"}" data-micuenta><span>💰 <b>Mi cuenta</b><small>${c.saldo>0?"Tenés que pagar a la empresa":"La empresa te debe"}${c.dias.length?" · "+plural(c.dias.length,"día")+" sin liquidar":""}${isAux(S.me)?" · como auxiliar, el acerto es en el día":""}</small></span><b class="num">${gs(Math.abs(c.saldo))} ›</b></button>`}
-function openCuenta(u){edit=null;const c=cuentaDe(u);const ro=!S.owner;
+function openCuenta(u){edit=null;CTA_OPEN=u;loadOldAcc(u);const c=cuentaDe(u);const ro=!S.owner;const oa=OLDACC.get(u);
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Cuenta">${sheetHead(ro?"💰 Mi cuenta":"💰 Cuenta de "+esc(personName(u)))}
     <div class="cta-big ${c.saldo>0?"due":c.saldo<0?"cash":""}"><span>${c.saldo>0?(ro?"Tenés que pagar":"Debe a la empresa"):c.saldo<0?(ro?"La empresa te debe":"La empresa le debe"):"Cuenta al día ✅"}</span><b class="num">${gs(Math.abs(c.saldo))}</b></div>
+    ${(c.deu||c.abo)?`<p class="hint cta-desglose" style="margin:0">Días ${c.sd<0?"− ":""}${gs(Math.abs(c.sd))}${c.deu?" + deudas "+gs(c.deu):""}${c.abo?" − pagos a cuenta "+gs(c.abo):""} = ${c.saldo<0?"− ":""}${gs(Math.abs(c.saldo))}${c.abo&&c.dias.length?". Los pagos a cuenta se aplican a los días al tocar Pagó este día o Saldar todo.":""}</p>`:""}
+    ${S.mode==="db"?(!oa||oa.st==="cargando"?`<p class="hint" style="margin:0">Revisando días anteriores a ${ddmm(oldHasta())}…</p>`:oa.st==="error"?`<p class="hint warn-line" style="margin:0">No se pudieron revisar los días anteriores a ${ddmm(oldHasta())}: el total puede estar incompleto. Abrí la cuenta de nuevo con internet.</p>`:c.dias.some(x=>x.viejo)?`<p class="hint warn-line" style="margin:0">Incluye días anteriores a ${ddmm(oldHasta())} que siguen sin liquidar.</p>`:""):""}${oa&&oa.lleno?`<p class="hint warn-line" style="margin:0">Hay demasiadas entregas viejas para revisar todas: pedile al desarrollador que revise esta cuenta.</p>`:""}
     ${isAux(u)?`<p class="hint aux-note" style="margin:0">${ro?"Sos auxiliar: el acerto se hace el mismo día, al terminar.":"Auxiliar: el acerto se hace el mismo día. Si quedan días anteriores, está atrasado."}</p>`:""}
     <div class="list">
-      ${c.dias.map(x=>`<div class="cta-it ${ro?"":"cta-dia"}"><span>${ddmm(x.dia)} · ${x.pagado!=null?(x.s.saldo>0?"diferencia a pagar":"diferencia a devolver"):x.s.saldo>0?"debe del día":"la empresa le debe"}<small>${x.pagado!=null?"ya liquidado "+gs(Math.abs(x.pagado))+" · ":""}${plural(x.s.n,"entrega")} · total ${gs(x.s.total)}${(()=>{const q=[...new Set(allItems().filter(([,d])=>d._u===u&&d.dia===x.dia&&d.quien).map(([,d])=>d.quien))];return q.length?" · "+esc(q.join(", ")):""})()}</small></span><b class="num ${x.s.saldo>0?"c-due":"c-cash"}">${x.s.saldo>0?"":"− "}${gs(Math.abs(x.s.saldo))}</b>${ro?"":`<button type="button" class="dia-paga" data-diapaga="${esc(u)}|${esc(x.dia)}">${icSvg("checkc")} ${x.s.saldo>0?"Pagó este día":"Ya le pagué este día"}</button>`}</div>`).join("")}
+      ${c.dias.map(x=>`<div class="cta-it ${ro?"":"cta-dia"}"><span>${ddmm(x.dia)}${x.viejo?" · <b>atrasado</b>":""} · ${x.pagado!=null?(x.s.saldo>0?"diferencia a pagar":"diferencia a devolver"):x.s.saldo>0?"debe del día":"la empresa le debe"}<small>${x.pagado!=null?"ya liquidado "+gs(Math.abs(x.pagado))+" · ":""}${plural(x.s.n,"entrega")} · total ${gs(x.s.total)}${(()=>{const q=[...new Set(allItems().filter(([,d])=>d._u===u&&d.dia===x.dia&&d.quien).map(([,d])=>d.quien))];return q.length?" · "+esc(q.join(", ")):""})()}</small></span><b class="num ${x.s.saldo>0?"c-due":"c-cash"}">${x.s.saldo>0?"":"− "}${gs(Math.abs(x.s.saldo))}</b>${ro?"":`<button type="button" class="dia-paga" data-diapaga="${esc(u)}|${esc(x.dia)}">${icSvg("checkc")} ${x.s.saldo>0?"Pagó este día":"Ya le pagué este día"}</button>`}</div>`).join("")}
       ${c.ms.map(m=>`<div class="cta-it"><span>${ddmm(keyOf(new Date(m.em)))} · ${m.tipo==="deuda"?"Deuda":"Pagó"}${m.nota?" · "+esc(m.nota):""} ${ro?"":`<button type="button" class="linkbtn small-link" data-movdel="${esc(u)}|${esc(m._id)}">quitar</button>`}</span><b class="num ${m.tipo==="deuda"?"c-due":"c-cash"}">${m.tipo==="deuda"?"":"− "}${gs(m.monto)}</b></div>`).join("")}
       ${!c.dias.length&&!c.ms.length?`<div class="empty">Sin movimientos pendientes.</div>`:""}
       ${(()=>{const fp=fijoPasarDe(u);if(!fp.length)return"";const t=fp.reduce((a,[,d])=>a+d.pasar,0);return `<div class="cta-it"><span>Clientes fijos · ${ro?"la empresa te pasa":"la empresa le pasa"}<small>${fp.map(([,d])=>ddmm(d.dia)+" "+esc(d.cliente||"")).join(" · ")}</small>${ro?"":` <button type="button" class="linkbtn small-link" data-fijopase="${esc(fp.map(([k])=>k).join(","))}">ya se lo pasé</button>`}</span><b class="num c-cash">${gs(t)}</b></div>`})()}
@@ -5302,7 +5325,7 @@ layer.addEventListener("click",async e=>{
     const nota=(c.saldo>0?"Cobrado ":c.saldo<0?"Pagado ":"")+gs(Math.abs(c.saldo))+" · "+plural(c.dias.length,"día")+" · "+plural(c.ms.length,"movimiento")+(exHoy?" · hoy sigue abierto":"");
     try{if(db&&window.CajaLiq&&(S.mode==="db"||S.mode==="demo")){
         /* v232: una sola transacción idempotente: si otro administrador saldó primero (o un segundo toque), esta se cancela sin escribir */
-        const pl=liqPlanDias(u,c.dias);await CajaLiq.liquidar(db,u,{modo:exHoy?"exhoy":"todo",dias:pl.dias,cerrar:c.ms.map(m=>({id:m._id,monto:m.monto})),saldo:c.saldo,nota},{me:S.me||"",now:Date.now()});
+        const pl=liqPlanDias(u,c.dias);await CajaLiq.liquidar(db,u,{modo:exHoy?"exhoy":"todo",dias:pl.dias,cerrar:c.ms.map(m=>({id:m._id,monto:m.monto})),saldo:c.saldo,nota},{me:S.me||"",now:Date.now()});if(c.dias.some(x=>x.dia<oldHasta()))loadOldAcc(u,true);
       }else{histAdd(u,"cero_"+Date.now(),{tipo:"saldo_cero",monto:-c.saldo,nota});for(const x of c.dias)await setPago(u,x.dia,x.full||x.s);
         for(const m of c.ms){movs.delete(u+"|"+m._id);await sendW(db.collection("liq/"+u+"/movs").doc(m._id).set({abierto:false,cerradoEm:Date.now()},{merge:true}))}}
       render(true);toast(exHoy?"Saldado hasta ayer · hoy sigue abierto para "+personName(u):"Cuenta de "+personName(u)+" en cero ✅")}

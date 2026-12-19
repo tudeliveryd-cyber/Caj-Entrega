@@ -40,3 +40,4 @@ jobs:
           python tests/v232_test.py
           python tests/v232_correcoes_test.py
           python tests/v233_test.py
+          python tests/v233_cuenta_vieja_test.py
