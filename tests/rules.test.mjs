@@ -1,120 +1,213 @@
-// Pruebas de las reglas de Firestore (Fase 6 · v231) — acceso permitido y no permitido para cada operación.
-// Corren contra el emulador de Firestore, nunca contra el proyecto real:
-//   npm i -D firebase-tools @firebase/rules-unit-testing firebase
-//   npx firebase emulators:exec --only firestore --project demo-caja "node tests/rules.test.mjs"
-import { readFileSync } from "node:fs";
+// Pruebas de las reglas de Firestore (v231): acceso permitido y NO permitido para cada colección.
+// Corren SOLO en el emulador (proyecto demo-caja, datos ficticios), nunca en el proyecto real.
+//   npx firebase emulators:exec --only firestore --project demo-caja --config tests/firebase.json "node tests/rules.test.mjs"
+import { readFileSync, writeFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, deleteDoc, getDoc } from "firebase/firestore";
+import { doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, collection, writeBatch } from "firebase/firestore";
 
-const OWNER = { email: "tudeliveryd@gmail.com", email_verified: true };
-const env = await initializeTestEnvironment({ projectId: "demo-caja", firestore: { rules: readFileSync("firestore.rules", "utf8") } });
+const env = await initializeTestEnvironment({ projectId: "demo-caja", firestore: { rules: readFileSync("firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
 const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+const ayer = new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10);
 const db = (uid, tok) => env.authenticatedContext(uid, tok || {}).firestore();
-const dueno = db("dueno", OWNER), socio = db("socio1"), gabi = db("gabi"), juan = db("juan"), anon = env.unauthenticatedContext().firestore();
-let n = 0, fallas = 0;
-async function t(nombre, p) { n++; try { await p; console.log("PASA  · " + nombre) } catch (e) { fallas++; console.log("FALLA · " + nombre + " · " + e.message) } }
-const ok = (nombre, p) => t(nombre, assertSucceeds(p)), no = (nombre, p) => t(nombre, assertFails(p));
+const dueno = db("dueno", { email: "tudeliveryd@gmail.com", email_verified: true });
+const falso = db("intruso", { email: "tudeliveryd@gmail.com", email_verified: false });   // mismo e-mail sin verificar
+const socio = db("socio1"), gabi = db("gabi"), juan = db("juan"), nuevo = db("nuevo"), anon = env.unauthenticatedContext().firestore();
+const R = []; let grupo = "";
+async function t(nombre, p, esperado) { try { await p; R.push({ grupo, nombre, esperado, ok: true }); console.log("PASA  · " + nombre) } catch (e) { R.push({ grupo, nombre, esperado, ok: false, error: e.message }); console.log("FALLA · " + nombre + " · " + e.message) } }
+const ok = (n, p) => t(n, assertSucceeds(p), "permitido"), no = (n, p) => t(n, assertFails(p), "bloqueado");
+const G = g => { grupo = g; console.log("\n## " + g) };
 
 await env.withSecurityRulesDisabled(async c => {
-  const f = c.firestore();
-  await setDoc(doc(f, "config/roles"), { socios: ["socio1"] });
-  for (const u of ["gabi", "juan"]) await setDoc(doc(f, "turnos/" + u), { nome: u, aprobado: true });
-  await setDoc(doc(f, "turnos/viejo"), { nome: "Viejo", aprobado: true, sinApp: true });
-  await setDoc(doc(f, "turnos/gabi/entregas/legado"), { valor: 30000, metodo: "anotado", dia: "2026-01-05" });           // anotado antiguo, sin "conf"
-  await setDoc(doc(f, "turnos/gabi/entregas/cam1"), { valor: 20000, metodo: "efectivo", estado: "camino", dia: hoy });
-  await setDoc(doc(f, "turnos/gabi/entregas/pend1"), { valor: 40000, metodo: "anotado", conf: "pend", dia: hoy });
-  await setDoc(doc(f, "turnos/gabi/log/l1"), { por: "gabi", acc: "editó", em: 1 });
-  await setDoc(doc(f, "turnos/gabi/solicitudes/q1"), { tipo: "pagoqr", monto: 20000, estado: "pendiente" });
-  await setDoc(doc(f, "turnos/gabi/cambios/c1"), { tipo: "editar", estado: "pendiente" });
-  await setDoc(doc(f, "liq/gabi/dias/2026-12-01"), { monto: 9000, sentido: "paga" });
-  await setDoc(doc(f, "liq/gabi/movs/m1"), { tipo: "abono", monto: 30000, abierto: true });
-  await setDoc(doc(f, "liq/gabi/movs/fjX"), { tipo: "abono", monto: 5000, abierto: true, fijo: 1 });
-  await setDoc(doc(f, "liq/gabi/hist/h1"), { tipo: "abono", monto: -30000, em: 1, por: "dueno" });
-  await setDoc(doc(f, "liq/viejo/movs/v1"), { tipo: "abono", monto: 1000, abierto: true });
-  await setDoc(doc(f, "turnos/viejo/log/vl"), { por: "viejo", em: 1 });
+  const f = c.firestore(), S = (p, d) => setDoc(doc(f, p), d);
+  await S("config/roles", { socios: ["socio1"] });
+  await S("config/comisiones", { por: { gabi: 30, roque: 15 } });
+  for (const u of ["gabi", "juan", "nuevo"]) await S("turnos/" + u, { nome: u, aprobado: true });
+  await S("turnos/viejo", { nome: "Pedro", aprobado: true, sinApp: true });
+  await S("turnos/gabi/entregas/legado", { valor: 30000, metodo: "anotado", dia: "2026-01-05" });
+  await S("turnos/gabi/entregas/cam1", { valor: 20000, metodo: "efectivo", estado: "camino", dia: hoy });
+  await S("turnos/gabi/entregas/pend1", { valor: 40000, metodo: "anotado", conf: "pend", dia: hoy });
+  await S("turnos/juan/entregas/e1", { valor: 30000, metodo: "efectivo", dia: hoy });
+  await S("turnos/gabi/entregas/hecha", { valor: 30000, metodo: "efectivo", dia: hoy });
+  await S("turnos/gabi/log/l1", { por: "gabi", acc: "editó", em: 1 });
+  await S("turnos/gabi/solicitudes/q1", { tipo: "pagoqr", monto: 20000, estado: "pendiente" });
+  await S("turnos/gabi/cambios/c1", { tipo: "editar", estado: "pendiente" });
+  await S("turnos/gabi/gastos/g0", { valor: 5000, dia: hoy });
+  await S("liq/gabi/dias/2026-12-01", { monto: 9000, sentido: "paga" });
+  await S("liq/gabi/dias/" + ayer, { monto: 9000, sentido: "paga" });
+  await S("liq/gabi/movs/m1", { tipo: "abono", monto: 30000, abierto: true });
+  await S("liq/gabi/movs/fjX", { tipo: "abono", monto: 5000, abierto: true, fijo: 1 });
+  await S("liq/gabi/hist/h1", { tipo: "abono", monto: -30000, em: 1, por: "dueno" });
+  for (let i = 0; i < 16; i++) await S("turnos/viejo/entregas/v" + i, { valor: 10000, metodo: "efectivo", dia: "2026-11-0" + (i % 9 + 1) });
+  await S("turnos/viejo/log/vl", { por: "dueno", em: 1 });
+  await S("liq/viejo/dias/2026-11-01", { monto: 3000, sentido: "paga" });
+  await S("liq/viejo/movs/v1", { tipo: "abono", monto: 1000, abierto: true });
+  await S("liq/viejo/hist/vh", { tipo: "liquidacion", monto: 3000, em: 1, por: "dueno" });
 });
 const E = (x = {}) => ({ valor: 25000, metodo: "efectivo", cliente: "C", dia: hoy, criadoEm: Date.now(), ...x });
 
-// 1 · Anotados
+G("Anotados");
 await ok("delivery crea anotado pendiente", setDoc(doc(gabi, "turnos/gabi/entregas/a1"), E({ metodo: "anotado", conf: "pend" })));
-await no("delivery NO crea anotado ya confirmado", setDoc(doc(gabi, "turnos/gabi/entregas/a2"), E({ metodo: "anotado", conf: "ok" })));
-await no("delivery NO crea anotado sin estado (sin \"pend\")", setDoc(doc(gabi, "turnos/gabi/entregas/a3"), E({ metodo: "anotado" })));
-await no("delivery NO crea anotado marcado \"no llegó\"", setDoc(doc(gabi, "turnos/gabi/entregas/a4"), E({ metodo: "anotado", conf: "no" })));
-await no("delivery NO confirma su anotado", updateDoc(doc(gabi, "turnos/gabi/entregas/pend1"), { conf: "ok" }));
+await no("delivery crea anotado ya confirmado", setDoc(doc(gabi, "turnos/gabi/entregas/a2"), E({ metodo: "anotado", conf: "ok" })));
+await no("delivery crea anotado sin estado", setDoc(doc(gabi, "turnos/gabi/entregas/a3"), E({ metodo: "anotado" })));
+await no("delivery crea anotado como \"no llegó\"", setDoc(doc(gabi, "turnos/gabi/entregas/a4"), E({ metodo: "anotado", conf: "no" })));
+await no("delivery confirma su propio anotado", updateDoc(doc(gabi, "turnos/gabi/entregas/pend1"), { conf: "ok" }));
+await no("otro delivery confirma el anotado de Gabi", updateDoc(doc(juan, "turnos/gabi/entregas/pend1"), { conf: "ok" }));
+await no("usuario con el e-mail del dueño SIN verificar confirma", updateDoc(doc(falso, "turnos/gabi/entregas/pend1"), { conf: "ok" }));
 await ok("dueño confirma anotado", updateDoc(doc(dueno, "turnos/gabi/entregas/pend1"), { conf: "ok" }));
-await ok("socio confirma anotado", updateDoc(doc(socio, "turnos/gabi/entregas/pend1"), { conf: "no" }));
-await ok("pedido en camino se crea sin conf", setDoc(doc(gabi, "turnos/gabi/entregas/cam2"), E({ metodo: "anotado", estado: "camino" })));
-await ok("delivery finaliza pedido en camino como anotado pendiente", updateDoc(doc(gabi, "turnos/gabi/entregas/cam1"), { estado: "ok", metodo: "anotado", conf: "pend" }));
-await no("delivery NO finaliza en camino como anotado confirmado", updateDoc(doc(gabi, "turnos/gabi/entregas/cam2"), { estado: "ok", conf: "ok" }));
-await no("delivery NO toca un anotado antiguo", updateDoc(doc(gabi, "turnos/gabi/entregas/legado"), { conf: "pend" }));
-await ok("dueño lee el anotado antiguo (sigue contando como confirmado)", getDoc(doc(dueno, "turnos/gabi/entregas/legado")));
-// otros datos de entregas que afectan el dinero
-await no("delivery NO carga cliente fijo (sin comisión)", setDoc(doc(gabi, "turnos/gabi/entregas/f1"), E({ metodo: "fijo" })));
-await no("delivery NO carga valor negativo", setDoc(doc(gabi, "turnos/gabi/entregas/neg"), E({ valor: -50000 })));
-await ok("delivery carga efectivo normal", setDoc(doc(gabi, "turnos/gabi/entregas/e1"), E()));
+await ok("socio marca anotado \"no llegó\"", updateDoc(doc(socio, "turnos/gabi/entregas/pend1"), { conf: "no" }));
+await ok("pedido en camino se crea como anotado sin conf", setDoc(doc(gabi, "turnos/gabi/entregas/cam2"), E({ metodo: "anotado", estado: "camino" })));
+await ok("delivery finaliza en camino como anotado pendiente", updateDoc(doc(gabi, "turnos/gabi/entregas/cam1"), { estado: "ok", metodo: "anotado", conf: "pend" }));
+await no("delivery finaliza en camino como anotado confirmado", updateDoc(doc(gabi, "turnos/gabi/entregas/cam2"), { estado: "ok", conf: "ok" }));
+await no("delivery toca un anotado antiguo (sin conf)", updateDoc(doc(gabi, "turnos/gabi/entregas/legado"), { valor: 1 }));
+await ok("anotado antiguo sigue legible (cuenta como confirmado)", getDoc(doc(gabi, "turnos/gabi/entregas/legado")));
+
+G("Entregas · datos que mueven dinero");
+await ok("delivery carga efectivo", setDoc(doc(gabi, "turnos/gabi/entregas/e1"), E()));
+await ok("delivery carga transferencia", setDoc(doc(gabi, "turnos/gabi/entregas/e2"), E({ metodo: "transferencia" })));
 await ok("delivery carga pedido pago", setDoc(doc(gabi, "turnos/gabi/entregas/p1"), E({ metodo: "pagado" })));
-await no("delivery NO carga en la cuenta de otro", setDoc(doc(gabi, "turnos/juan/entregas/x"), E()));
-await no("delivery NO lee entregas de otro", getDoc(doc(gabi, "turnos/juan/entregas/x")));
-await no("sin sesión no lee nada", getDoc(doc(anon, "turnos/gabi/entregas/e1")));
+await no("delivery carga cliente fijo (sin comisión)", setDoc(doc(gabi, "turnos/gabi/entregas/f1"), E({ metodo: "fijo" })));
+await ok("dueño carga cliente fijo", setDoc(doc(dueno, "turnos/gabi/entregas/f2"), E({ metodo: "fijo", diario: true, via: "empresa" })));
+await no("delivery carga valor negativo", setDoc(doc(gabi, "turnos/gabi/entregas/neg"), E({ valor: -50000 })));
+await no("delivery carga valor como texto", setDoc(doc(gabi, "turnos/gabi/entregas/txt"), E({ valor: "50000" })));
+await no("delivery carga en un día ya liquidado", setDoc(doc(gabi, "turnos/gabi/entregas/liq"), E({ dia: ayer })));
+await no("delivery carga hace un mes", setDoc(doc(gabi, "turnos/gabi/entregas/vieja"), E({ dia: "2026-01-01" })));
+await no("delivery edita una entrega ya terminada (baja el valor)", updateDoc(doc(gabi, "turnos/gabi/entregas/hecha"), { valor: 1000 }));
+await no("delivery borra una entrega ya terminada", deleteDoc(doc(gabi, "turnos/gabi/entregas/hecha")));
+await ok("dueño anula una entrega (no la borra)", updateDoc(doc(dueno, "turnos/gabi/entregas/hecha"), { anulada: true, anulMotivo: "prueba" }));
+await no("dueño borra una entrega terminada", deleteDoc(doc(dueno, "turnos/gabi/entregas/hecha")));
+await ok("delivery borra su pedido en camino", deleteDoc(doc(gabi, "turnos/gabi/entregas/cam2")));
+await no("Gabi carga en la cuenta de Juan", setDoc(doc(gabi, "turnos/juan/entregas/x"), E()));
+await no("Gabi lee entregas de Juan", getDocs(collection(gabi, "turnos/juan/entregas")));
+await no("Gabi edita una entrega de Juan", updateDoc(doc(gabi, "turnos/juan/entregas/e1"), { valor: 1 }));
+await no("sin sesión lee entregas", getDoc(doc(anon, "turnos/gabi/entregas/e1")));
+await no("sin sesión carga entregas", setDoc(doc(anon, "turnos/gabi/entregas/z"), E()));
 
-// 2 · Historial financiero
-await ok("delivery lee su historial", getDoc(doc(gabi, "liq/gabi/hist/h1")));
-await no("delivery NO lee historial de otro", getDoc(doc(juan, "liq/gabi/hist/h1")));
-await no("delivery NO crea registros en su historial", setDoc(doc(gabi, "liq/gabi/hist/h2"), { tipo: "abono", monto: -900000, em: 2, por: "gabi" }));
-await no("delivery NO modifica su historial", updateDoc(doc(gabi, "liq/gabi/hist/h1"), { monto: 0 }));
-await no("delivery NO borra su historial", deleteDoc(doc(gabi, "liq/gabi/hist/h1")));
-await ok("dueño agrega registro con su firma", setDoc(doc(dueno, "liq/gabi/hist/h3"), { tipo: "liquidacion", monto: 9000, em: 3, por: "dueno" }));
-await no("dueño NO agrega registro con firma de otro", setDoc(doc(dueno, "liq/gabi/hist/h4"), { tipo: "liquidacion", monto: 9000, em: 3, por: "gabi" }));
-await no("dueño NO modifica el historial", updateDoc(doc(dueno, "liq/gabi/hist/h1"), { monto: 0 }));
-await no("dueño NO borra el historial", deleteDoc(doc(dueno, "liq/gabi/hist/h1")));
-await no("socio NO borra el historial", deleteDoc(doc(socio, "liq/gabi/hist/h1")));
-await ok("traspaso copia el historial marcado", setDoc(doc(dueno, "liq/gabi/hist/t1"), { tipo: "abono", monto: 1, em: 1, por: "viejo", trasDe: "viejo", trasPor: "dueno" }));
+G("Comisión y permisos");
+await no("delivery cambia su comisión en el perfil", updateDoc(doc(gabi, "turnos/gabi"), { pct: 0 }));
+await no("delivery cambia la tabla de comisiones", setDoc(doc(gabi, "config/comisiones"), { por: { gabi: 0 } }));
+await no("delivery lee la tabla de comisiones", getDoc(doc(gabi, "config/comisiones")));
+await no("delivery se hace socio", setDoc(doc(gabi, "config/roles"), { socios: ["gabi"] }));
+await no("socio nombra otro socio (solo el dueño)", setDoc(doc(socio, "config/roles"), { socios: ["socio1", "gabi"] }));
+await no("delivery se aprueba a sí mismo", updateDoc(doc(gabi, "turnos/gabi"), { aprobado: true, baja: false, aux: true }));
+await ok("delivery cambia su nombre", updateDoc(doc(gabi, "turnos/gabi"), { nome: "Gabi R." }));
 
-// 3 · Cuentas, pagos y liquidaciones
-await ok("delivery lee su cuenta (pagos)", getDoc(doc(gabi, "liq/gabi/movs/m1")));
-await no("delivery NO lee la cuenta de otro", getDoc(doc(juan, "liq/gabi/movs/m1")));
-await no("delivery NO registra un pago a su favor", setDoc(doc(gabi, "liq/gabi/movs/m9"), { tipo: "abono", monto: 500000, abierto: true }));
-await no("delivery NO cambia el monto de un pago", updateDoc(doc(gabi, "liq/gabi/movs/m1"), { monto: 999999 }));
-await no("delivery NO marca un día como pagado", setDoc(doc(gabi, "liq/gabi/dias/" + hoy), { monto: 0, sentido: "paga" }));
-await no("delivery NO deshace una liquidación", deleteDoc(doc(gabi, "liq/gabi/dias/2026-12-01")));
-await ok("dueño registra pago", setDoc(doc(dueno, "liq/gabi/movs/m2"), { tipo: "abono", monto: 10000, abierto: true }));
-await ok("dueño quita (anula) un pago", updateDoc(doc(dueno, "liq/gabi/movs/m1"), { abierto: false, anulado: true }));
-await no("dueño NO borra un pago (se anula)", deleteDoc(doc(dueno, "liq/gabi/movs/m2")));
-await ok("descuento automático de cliente fijo se puede rehacer", deleteDoc(doc(dueno, "liq/gabi/movs/fjX")));
-await ok("traspaso de cuenta sin app borra sus pagos viejos", deleteDoc(doc(dueno, "liq/viejo/movs/v1")));
+G("Liquidaciones (días pagados)");
+await ok("delivery lee sus días pagados", getDoc(doc(gabi, "liq/gabi/dias/2026-12-01")));
+await no("Juan lee los días pagados de Gabi", getDoc(doc(juan, "liq/gabi/dias/2026-12-01")));
+await no("delivery marca un día como pagado", setDoc(doc(gabi, "liq/gabi/dias/" + hoy), { monto: 0, sentido: "paga" }));
+await no("delivery cambia el monto de un día pagado", updateDoc(doc(gabi, "liq/gabi/dias/2026-12-01"), { monto: 99999 }));
+await no("delivery deshace una liquidación", deleteDoc(doc(gabi, "liq/gabi/dias/2026-12-01")));
 await ok("dueño liquida un día", setDoc(doc(dueno, "liq/gabi/dias/2026-12-02"), { monto: 9000, sentido: "paga" }));
-await ok("dueño deshace una liquidación", deleteDoc(doc(dueno, "liq/gabi/dias/2026-12-02")));
 await ok("socio liquida un día", setDoc(doc(socio, "liq/gabi/dias/2026-12-03"), { monto: 9000, sentido: "paga" }));
-await no("delivery NO cambia su comisión (perfil)", updateDoc(doc(gabi, "turnos/gabi"), { pct: 0 }));
-await no("delivery NO cambia la configuración de comisiones", setDoc(doc(gabi, "config/comisiones"), { por: { gabi: 0 } }));
-await no("delivery NO se hace socio", setDoc(doc(gabi, "config/roles"), { socios: ["gabi"] }));
+await ok("dueño deshace = anula la liquidación", updateDoc(doc(dueno, "liq/gabi/dias/" + ayer), { anulado: true, anuladoEm: 1 }));
+await ok("día anulado vuelve a aceptar entregas del delivery", setDoc(doc(gabi, "turnos/gabi/entregas/reab"), E({ dia: ayer })));
+await no("dueño BORRA una liquidación", deleteDoc(doc(dueno, "liq/gabi/dias/2026-12-02")));
+await no("socio BORRA una liquidación", deleteDoc(doc(socio, "liq/gabi/dias/2026-12-03")));
 
-// 4 · Registro de cambios (auditoría)
-await ok("delivery agrega al registro con su firma", setDoc(doc(gabi, "turnos/gabi/log/l2"), { por: "gabi", acc: "editó", em: 2 }));
-await no("delivery NO firma por otro", setDoc(doc(gabi, "turnos/gabi/log/l3"), { por: "dueno", acc: "editó", em: 2 }));
-await no("delivery NO modifica el registro", updateDoc(doc(gabi, "turnos/gabi/log/l1"), { acc: "nada" }));
-await no("delivery NO borra el registro", deleteDoc(doc(gabi, "turnos/gabi/log/l1")));
-await no("dueño NO borra registro de cuenta activa", deleteDoc(doc(dueno, "turnos/gabi/log/l1")));
-await ok("traspaso borra registro de cuenta sin app", deleteDoc(doc(dueno, "turnos/viejo/log/vl")));
+G("Pagos, deudas y préstamos");
+await ok("delivery lee sus pagos", getDoc(doc(gabi, "liq/gabi/movs/m1")));
+await no("Juan lee los pagos de Gabi", getDoc(doc(juan, "liq/gabi/movs/m1")));
+await no("delivery registra un pago a su favor", setDoc(doc(gabi, "liq/gabi/movs/m9"), { tipo: "abono", monto: 500000, abierto: true }));
+await no("delivery cambia el monto de un pago", updateDoc(doc(gabi, "liq/gabi/movs/m1"), { monto: 999999 }));
+await no("delivery anula su deuda", updateDoc(doc(gabi, "liq/gabi/movs/m1"), { abierto: false }));
+await no("delivery borra un pago", deleteDoc(doc(gabi, "liq/gabi/movs/m1")));
+await ok("dueño registra un pago", setDoc(doc(dueno, "liq/gabi/movs/m2"), { tipo: "abono", monto: 10000, abierto: true }));
+await ok("dueño registra deuda / préstamo", setDoc(doc(dueno, "liq/gabi/movs/d1"), { tipo: "deuda", monto: 50000, abierto: true }));
+await ok("dueño quita = anula el pago", updateDoc(doc(dueno, "liq/gabi/movs/m1"), { abierto: false, anulado: true }));
+await ok("cliente fijo: el descuento automático se anula y se rehace", updateDoc(doc(dueno, "liq/gabi/movs/fjX"), { abierto: false, anulado: true }));
+await no("dueño BORRA un pago", deleteDoc(doc(dueno, "liq/gabi/movs/m2")));
+await no("dueño BORRA una deuda", deleteDoc(doc(dueno, "liq/gabi/movs/d1")));
+await no("dueño BORRA un descuento de cliente fijo", deleteDoc(doc(dueno, "liq/gabi/movs/fjX")));
+await no("socio BORRA un pago", deleteDoc(doc(socio, "liq/gabi/movs/m2")));
 
-// 5 · Solicitudes y pedidos de cambio
-await ok("delivery pide pago por QR", setDoc(doc(gabi, "turnos/gabi/solicitudes/q2"), { tipo: "pagoqr", monto: 15000, estado: "pendiente" }));
-await no("delivery NO crea solicitud ya aprobada", setDoc(doc(gabi, "turnos/gabi/solicitudes/q3"), { tipo: "pagoqr", monto: 15000, estado: "listo" }));
-await no("delivery NO cambia el monto del pago por QR", updateDoc(doc(gabi, "turnos/gabi/solicitudes/q1"), { monto: 200000 }));
-await no("delivery NO aprueba su solicitud", updateDoc(doc(gabi, "turnos/gabi/solicitudes/q1"), { estado: "listo" }));
-await ok("dueño confirma la solicitud", updateDoc(doc(dueno, "turnos/gabi/solicitudes/q1"), { estado: "listo" }));
-await no("delivery NO aprueba su pedido de cambio", updateDoc(doc(gabi, "turnos/gabi/cambios/c1"), { estado: "aprobado" }));
-await ok("dueño resuelve el pedido de cambio", updateDoc(doc(dueno, "turnos/gabi/cambios/c1"), { estado: "aprobado" }));
+G("Historial financiero");
+await ok("delivery lee su historial", getDoc(doc(gabi, "liq/gabi/hist/h1")));
+await no("Juan lee el historial de Gabi", getDoc(doc(juan, "liq/gabi/hist/h1")));
+await no("delivery agrega registros a su historial", setDoc(doc(gabi, "liq/gabi/hist/h2"), { tipo: "abono", monto: -900000, em: 2, por: "gabi" }));
+await no("delivery modifica su historial", updateDoc(doc(gabi, "liq/gabi/hist/h1"), { monto: 0 }));
+await no("delivery borra su historial", deleteDoc(doc(gabi, "liq/gabi/hist/h1")));
+await ok("dueño agrega registro firmado por él", setDoc(doc(dueno, "liq/gabi/hist/h3"), { tipo: "liquidacion", monto: 9000, em: 3, por: "dueno" }));
+await no("dueño agrega registro firmado por otro", setDoc(doc(dueno, "liq/gabi/hist/h4"), { tipo: "liquidacion", monto: 9000, em: 3, por: "gabi" }));
+await no("dueño agrega registro sin fecha", setDoc(doc(dueno, "liq/gabi/hist/h5"), { tipo: "liquidacion", monto: 9000, por: "dueno" }));
+await no("dueño modifica el historial", updateDoc(doc(dueno, "liq/gabi/hist/h1"), { monto: 0 }));
+await no("dueño reescribe un registro (set encima)", setDoc(doc(dueno, "liq/gabi/hist/h1"), { tipo: "abono", monto: 0, em: 9, por: "dueno" }));
+await no("dueño BORRA el historial", deleteDoc(doc(dueno, "liq/gabi/hist/h1")));
+await no("socio BORRA el historial", deleteDoc(doc(socio, "liq/gabi/hist/h1")));
 
-// 6 · Lo que sigue igual (no se bloquea)
-await ok("delivery guarda gastos", setDoc(doc(gabi, "turnos/gabi/gastos/g1"), { valor: 10000, dia: hoy }));
+G("Log de alterações");
+await ok("delivery agrega al registro firmado por él", setDoc(doc(gabi, "turnos/gabi/log/l2"), { por: "gabi", acc: "editó", em: 2 }));
+await no("delivery firma el registro como otro", setDoc(doc(gabi, "turnos/gabi/log/l3"), { por: "dueno", acc: "editó", em: 2 }));
+await no("delivery modifica el registro", updateDoc(doc(gabi, "turnos/gabi/log/l1"), { acc: "nada" }));
+await no("delivery borra el registro", deleteDoc(doc(gabi, "turnos/gabi/log/l1")));
+await ok("dueño agrega al registro de un delivery", setDoc(doc(dueno, "turnos/gabi/log/l4"), { por: "dueno", acc: "anuló", em: 3 }));
+await no("dueño BORRA el registro", deleteDoc(doc(dueno, "turnos/gabi/log/l1")));
+await no("Juan escribe en el registro de Gabi", setDoc(doc(juan, "turnos/gabi/log/l5"), { por: "juan", em: 1 }));
+
+G("Solicitudes y pedidos QR");
+await ok("delivery pide confirmar pago por QR", setDoc(doc(gabi, "turnos/gabi/solicitudes/q2"), { tipo: "pagoqr", monto: 15000, estado: "pendiente" }));
+await no("delivery crea solicitud ya aprobada", setDoc(doc(gabi, "turnos/gabi/solicitudes/q3"), { tipo: "pagoqr", monto: 15000, estado: "listo" }));
+await no("delivery cambia el monto del pago por QR", updateDoc(doc(gabi, "turnos/gabi/solicitudes/q1"), { monto: 200000 }));
+await no("delivery aprueba su solicitud", updateDoc(doc(gabi, "turnos/gabi/solicitudes/q1"), { estado: "listo" }));
+await ok("delivery cancela su solicitud pendiente", deleteDoc(doc(gabi, "turnos/gabi/solicitudes/q2")));
+await ok("dueño confirma el pago por QR", updateDoc(doc(dueno, "turnos/gabi/solicitudes/q1"), { estado: "listo" }));
+await no("delivery borra una solicitud ya confirmada", deleteDoc(doc(gabi, "turnos/gabi/solicitudes/q1")));
+await no("Juan crea una solicitud en nombre de Gabi", setDoc(doc(juan, "turnos/gabi/solicitudes/q4"), { tipo: "pagoqr", monto: 1, estado: "pendiente" }));
+
+G("Pedidos de cambio");
+await ok("delivery pide un cambio", setDoc(doc(gabi, "turnos/gabi/cambios/c2"), { tipo: "editar", estado: "pendiente" }));
+await no("delivery aprueba su pedido de cambio", updateDoc(doc(gabi, "turnos/gabi/cambios/c1"), { estado: "aprobado" }));
+await no("delivery borra un pedido de cambio", deleteDoc(doc(gabi, "turnos/gabi/cambios/c1")));
+await ok("dueño aprueba el pedido de cambio", updateDoc(doc(dueno, "turnos/gabi/cambios/c1"), { estado: "aprobado" }));
+
+G("Caja, gastos, transferencias, chat (sin cambios)");
 await ok("delivery abre su caja", setDoc(doc(gabi, "turnos/gabi/caja/" + hoy), { dia: hoy, abre: 50000 }));
 await ok("delivery borra su caja de hoy", deleteDoc(doc(gabi, "turnos/gabi/caja/" + hoy)));
-await ok("delivery anota transferencia por cobrar", setDoc(doc(gabi, "turnos/gabi/pendientes/p1"), { cliente: "C", monto: 1 }));
+await ok("delivery guarda un gasto", setDoc(doc(gabi, "turnos/gabi/gastos/g1"), { valor: 10000, dia: hoy }));
+await ok("delivery borra un gasto suyo", deleteDoc(doc(gabi, "turnos/gabi/gastos/g1")));
+await ok("dueño borra un gasto cargado por error", deleteDoc(doc(dueno, "turnos/gabi/gastos/g0")));
+await ok("delivery anota transferencia por cobrar", setDoc(doc(gabi, "turnos/gabi/pendientes/p1"), { cliente: "C", monto: 1, abierto: true }));
 await ok("delivery escribe en el chat", setDoc(doc(gabi, "turnos/gabi/chat/c1"), { txt: "hola" }));
-await ok("delivery borra un pedido en camino", deleteDoc(doc(gabi, "turnos/gabi/entregas/cam2")));
-await no("delivery NO escribe en el chat de otro", setDoc(doc(gabi, "turnos/juan/chat/c1"), { txt: "hola" }));
-await ok("dueño lee premios", getDoc(doc(dueno, "liq/gabi/premios/x")));
+await no("Gabi escribe en la caja de Juan", setDoc(doc(gabi, "turnos/juan/caja/" + hoy), { dia: hoy }));
+await no("Gabi lee el chat de Juan", getDocs(collection(gabi, "turnos/juan/chat")));
+await ok("dueño lee premios de la cuenta", getDoc(doc(dueno, "liq/gabi/premios/x")));
 
-console.log(`\n${n - fallas}/${n} pruebas pasaron`);
-await env.cleanup(); process.exit(fallas ? 1 : 0);
+G("Transferencia de cuentas (cuenta sin app → cuenta nueva)");
+await no("borrar de la cuenta vieja SIN archivar antes", deleteDoc(doc(dueno, "turnos/viejo/entregas/v0")));
+await no("delivery escribe en el archivo", setDoc(doc(nuevo, "archivo/viejo/entregas/v0"), { valor: 0 }));
+// 1) el dueño archiva todo, 2) copia a la cuenta nueva, 3) borra lo vivo de a 15
+const vivos = ["turnos/viejo/entregas", "turnos/viejo/log", "liq/viejo/dias", "liq/viejo/movs"];
+const arq = p => p.startsWith("liq/") ? "liq_" + p.split("/")[2] : p.split("/")[2];
+let docsV = [];
+await env.withSecurityRulesDisabled(async c => { for (const p of vivos) for (const d of (await getDocs(collection(c.firestore(), p))).docs) docsV.push({ p, id: d.id, data: d.data() }) });
+await ok("dueño archiva la cuenta vieja (" + docsV.length + " documentos)", (async () => { const b = writeBatch(dueno); for (const d of docsV) b.set(doc(dueno, "archivo/viejo/" + arq(d.p) + "/" + d.id), { ...d.data, _arq: { de: d.p + "/" + d.id, para: "nuevo" } }); await b.commit() })());
+await no("dueño modifica el archivo", updateDoc(doc(dueno, "archivo/viejo/entregas/v0"), { valor: 0 }));
+await no("dueño borra el archivo", deleteDoc(doc(dueno, "archivo/viejo/entregas/v0")));
+await ok("dueño copia todo a la cuenta nueva", (async () => { const b = writeBatch(dueno); for (const d of docsV) b.set(doc(dueno, d.p.replace("viejo", "nuevo") + "/" + d.id), d.data); await b.commit() })());
+await ok("historial copiado a la cuenta nueva (marcado como traspaso)", setDoc(doc(dueno, "liq/nuevo/hist/vh"), { tipo: "liquidacion", monto: 3000, em: 1, por: "dueno", trasDe: "viejo", trasPor: "dueno" }));
+await ok("borra lo vivo de la cuenta vieja ya archivado (lotes de 15)", (async () => { for (let i = 0; i < docsV.length; i += 15) { const b = writeBatch(dueno); for (const d of docsV.slice(i, i + 15)) b.delete(doc(dueno, d.p + "/" + d.id)); await b.commit() } })());
+await no("borrar el historial de la cuenta vieja", deleteDoc(doc(dueno, "liq/viejo/hist/vh")));
+await no("borrar en una cuenta CON app (no está en traspaso)", deleteDoc(doc(dueno, "turnos/gabi/log/l1")));
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore(), n = async p => (await getDocs(collection(f, p))).size;
+  const vivosViejo = (await Promise.all(vivos.map(n))).reduce((a, b) => a + b, 0);
+  const vivosNuevo = (await Promise.all(vivos.map(p => n(p.replace("viejo", "nuevo"))))).reduce((a, b) => a + b, 0);
+  const archivados = (await Promise.all(["entregas", "log", "liq_dias", "liq_movs"].map(x => n("archivo/viejo/" + x)))).reduce((a, b) => a + b, 0);
+  const histViejo = await n("liq/viejo/hist");
+  await t(`resultado: vieja ${vivosViejo} vivos · nueva ${vivosNuevo} · archivo ${archivados} · historial viejo ${histViejo}`,
+    (vivosViejo === 0 && vivosNuevo === docsV.length && archivados === docsV.length && histViejo === 1) ? Promise.resolve() : Promise.reject(new Error("conteo distinto")), "permitido");
+});
+
+G("Compatibilidad: lo que hace el app v230 con las reglas nuevas");
+await ok("v230 delivery: carga entrega (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c230"), E()));
+await ok("v230 delivery: anotado nace pendiente (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c231"), E({ metodo: "anotado", conf: "pend" })));
+await ok("v230 delivery: escribe su registro de cambios", setDoc(doc(gabi, "turnos/gabi/log/c230"), { por: "gabi", em: 5 }));
+await ok("v230 delivery: consulta su cuenta", getDocs(collection(gabi, "liq/gabi/movs")));
+await ok("v230 delivery: consulta sus días pagados", getDocs(collection(gabi, "liq/gabi/dias")));
+await no("v230 dueño: \"quitar\" borraba el pago → ahora bloqueado", deleteDoc(doc(dueno, "liq/gabi/movs/m2")));
+await no("v230 dueño: \"deshacer\" borraba el día → ahora bloqueado", deleteDoc(doc(dueno, "liq/gabi/dias/2026-12-01")));
+await no("v230 dueño: cliente fijo borraba el descuento → ahora bloqueado", deleteDoc(doc(dueno, "liq/gabi/movs/fjX")));
+
+const pasan = R.filter(r => r.ok).length;
+console.log(`\n${pasan}/${R.length} pruebas pasaron · ${R.filter(r => r.esperado === "bloqueado").length} intentos no autorizados probados`);
+writeFileSync("tests/resultado-reglas.json", JSON.stringify(R, null, 1));
+await env.cleanup(); process.exit(pasan === R.length ? 0 : 1);

@@ -1503,7 +1503,7 @@ async function setPago(u,dia,s){const prev=S.pagos.get(u+"|"+dia);const doc={dia
   histAdd(u,"liq_"+dia+"_"+doc.pagadoEm,{tipo:prev?"ajuste_liq":"liquidacion",dia,monto:prev?doc.ajuste:Math.round(s.saldo),total:s.total,...(prev?{ant:doc.ant}:{})});
   S.pagos.set(u+"|"+dia,doc);
   if(db)await db.doc("liq/"+u+"/dias/"+dia).set(doc);else lsSet(LSP,Object.fromEntries(S.pagos));render()}
-async function unPago(u,dia){const prev=S.pagos.get(u+"|"+dia);if(prev)await histAdd(u,"est_"+dia+"_"+Date.now(),{tipo:"estorno_liq",dia,monto:-pagoSigned(prev,0),original:{...prev}});S.pagos.delete(u+"|"+dia);if(db)await db.doc("liq/"+u+"/dias/"+dia).delete();else lsSet(LSP,Object.fromEntries(S.pagos));render()}
+async function unPago(u,dia){const prev=S.pagos.get(u+"|"+dia);if(prev)await histAdd(u,"est_"+dia+"_"+Date.now(),{tipo:"estorno_liq",dia,monto:-pagoSigned(prev,0),original:{...prev}});S.pagos.delete(u+"|"+dia);if(db)await db.doc("liq/"+u+"/dias/"+dia).set({anulado:true,anuladoEm:Date.now(),anuladoPor:S.me||""},{merge:true});else lsSet(LSP,Object.fromEntries(S.pagos));render()}
 (function tick(){const el=document.getElementById("clock");if(el){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}if(syncTxt==="Sincronizado")setSync(syncTxt);setTimeout(tick,(60-new Date().getSeconds())*1000+50)})();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{checkAutoInicio();heartbeat(true)}catch(e){}},800);const el=document.getElementById("clock");if(el&&!document.hidden){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}});
 window.addEventListener("scroll",()=>{document.body.classList.toggle("compact",window.scrollY>40)},{passive:true});
@@ -1563,7 +1563,7 @@ function subscribeUser(u){
     for(const d of snap.docs)canjes.set(u+"|"+d.id,{...d.data(),_u:u,_id:d.id});render()},()=>{});
   db.collection("liq/"+u+"/dias").where("dia",">=",from).limit(200).onSnapshot(snap=>{
     for(const k of[...S.pagos.keys()])if(k.startsWith(u+"|"))S.pagos.delete(k);
-    for(const d of snap.docs)S.pagos.set(u+"|"+d.id,d.data());render()},()=>{});
+    for(const d of snap.docs)if(!d.data().anulado)S.pagos.set(u+"|"+d.id,d.data());render()},()=>{});
 }
 /* ---------- puntos y premios ----------
    1 punto por entrega · 5 por cerrar el día · 20 cada 7 días seguidos cerrando (los días sin entregas no cortan la racha).
@@ -1812,7 +1812,7 @@ function startDemo(modo){
   const user={uid:me,email:"demo@tudelivery",emailVerified:true,getIdToken(){return Promise.resolve("")},reload(){return Promise.resolve()}};
   user.sendEmailVerification=()=>Promise.resolve();
   /* solo en modo demo: acceso para las pruebas automáticas (tests/), nunca con datos reales */
-  window.__T={store,notify,S,movs,cuenta:u=>cuentaDe(u),login:m=>auth.signInWithEmailAndPassword(m,"demo")};
+  window.__T={store,notify,S,movs,cuenta:u=>cuentaDe(u),login:m=>auth.signInWithEmailAndPassword(m,"demo"),traspaso:(a,b)=>invTraspaso(a,b)};
   const go=()=>{auth.currentUser=user;setTimeout(()=>{hideLogin();boot(fs,user)},250)};
   auth={currentUser:null,signOut(){return Promise.resolve()},onAuthStateChanged(){},setPersistence(){},
     sendPasswordResetEmail(){return Promise.resolve()},
@@ -3250,7 +3250,7 @@ function deudaDe(u){const ms=[...movs.values()].filter(m=>m._u===u&&m.abierto);c
 function fijoCalc(u,d,id){const v=d.valor||0;const used=S.mode==="db"&&db?Math.min(v,deudaDe(u)):0;d.via="empresa";d.desc=1;d.abono=used;d.pasar=v-used;d.pasado=false;
   if(used){const m={tipo:"abono",monto:used,nota:"Cliente fijo "+(d.cliente||"")+" · lo cobró la empresa",em:Date.now(),abierto:true,por:S.me,ref:id,fijo:1};const mid="fj"+id;movs.set(u+"|"+mid,{...m,_u:u,_id:mid});sendW(db.collection("liq/"+u+"/movs").doc(mid).set(m)).catch(()=>{})}return d}
 async function fijoAplicar(key){const d=S.items.get(key);if(!d||!S.owner)return;await fijoQuitar(key);const x=fijoCalc(d._u,{valor:d.valor,cliente:d.cliente},d._id);await patchItem(key,{via:x.via,desc:1,abono:x.abono,pasar:x.pasar,pasado:false})}
-async function fijoQuitar(key){const d=S.items.get(key);if(!d||!db)return;const u=d._u,mid="fj"+d._id;movs.delete(u+"|"+mid);try{await sendW(db.collection("liq/"+u+"/movs").doc(mid).delete())}catch(e){}}
+async function fijoQuitar(key){const d=S.items.get(key);if(!d||!db)return;const u=d._u,mid="fj"+d._id;movs.delete(u+"|"+mid);try{await sendW(db.collection("liq/"+u+"/movs").doc(mid).set({abierto:false,anulado:true,anuladoEm:Date.now(),anuladoPor:S.me||""},{merge:true}))}catch(e){}}
 const fijoPasarDe=u=>allItems().filter(([,d])=>d._u===u&&d.metodo==="fijo"&&d.desc&&d.pasar>0&&!d.pasado);
 function fijoCuentaBox(u,list){const its=list.filter(([,d])=>d._u===u&&d.metodo==="fijo"&&d.via==="empresa"&&d.desc&&(d.valor||0)>0);if(!its.length)return"";
   const yo=u===S.me&&!S.owner;const tot=its.reduce((a,[,d])=>a+d.valor,0),ab=its.reduce((a,[,d])=>a+(d.abono||0),0),pend=its.filter(([,d])=>d.pasar>0&&!d.pasado),pa=pend.reduce((a,[,d])=>a+d.pasar,0),ya=its.filter(([,d])=>d.pasar>0&&d.pasado).reduce((a,[,d])=>a+d.pasar,0);
@@ -3265,7 +3265,7 @@ function cuentaDe(u){const dias=diasPend(u);const ms=[...movs.values()].filter(m
   const old=dias.length?Math.floor((Date.now()-fromKey(dias[0].dia).getTime())/864e5):0;
   return{dias,ms,sd,deu,abo,saldo:sd+deu-abo,old}}
 /* ---------- v231 · historial financiero: liq/<uid>/hist · cada liquidación, pago, deuda, estorno y uso de pagos queda registrado (no se borra) ---------- */
-const HIST_T={liquidacion:"Liquidación de día",ajuste_liq:"Ajuste de día ya liquidado",estorno_liq:"Estorno de liquidación (deshacer)",abono:"Pago registrado",deuda:"Deuda / préstamo",estorno_mov:"Estorno (quitar)",uso_abono:"Pago usado para saldar días",saldo_cero:"Saldar todo"};
+const HIST_T={liquidacion:"Liquidación de día",ajuste_liq:"Ajuste de día ya liquidado",estorno_liq:"Estorno de liquidación (deshacer)",abono:"Pago registrado",deuda:"Deuda / préstamo",estorno_mov:"Estorno (quitar)",uso_abono:"Pago usado para saldar días",saldo_cero:"Saldar todo",traspaso:"Traspaso de cuenta"};
 async function histAdd(u,id,e){if(!db)return;try{await sendW(db.collection("liq/"+u+"/hist").doc(id).set({...e,em:Date.now(),por:S.me||""}))}catch(err){}}
 async function openHistFin(u){layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Historial financiero">${sheetHead("Movimientos de "+esc(personName(u)))}<div class="empty">Cargando…</div></div></div>`;
   let l=[];try{const sn=await db.collection("liq/"+u+"/hist").limit(300).get();l=sn.docs.map(d=>d.data()).sort((a,b)=>(b.em||0)-(a.em||0)).slice(0,120)}catch(e){}
@@ -4352,7 +4352,7 @@ async function rangeData(from,to,say){say=say||(()=>{});const ids=[...new Set([S
   for(const u of ids){if(local){for(const e2 of allItems())if(e2[1]._u===u&&e2[1].dia>=from&&e2[1].dia<=to)ent.push(e2)}else try{const sn=await colFor(u).where("dia",">=",from).where("dia","<=",to).limit(5000).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to&&!x.anulada)ent.push([u+"|"+d.id,{...x,_u:u,_id:d.id}])}}catch(e){for(const e2 of allItems())if(e2[1]._u===u&&e2[1].dia>=from&&e2[1].dia<=to)ent.push(e2)}
     try{const sn=await gasCol(u).where("dia",">=",from).where("dia","<=",to).limit(3000).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)gas.push({...x,_u:u})}}catch(e){}
     try{const sn=await db.collection("turnos/"+u+"/caja").where("dia",">=",from).where("dia","<=",to).limit(400).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)caj.push({...x,_u:u})}}catch(e){}
-    try{const sn=await db.collection("liq/"+u+"/dias").where("dia",">=",from).where("dia","<=",to).limit(400).get();for(const d of sn.docs)liq[u+"|"+d.data().dia]=d.data()}catch(e){}
+    try{const sn=await db.collection("liq/"+u+"/dias").where("dia",">=",from).where("dia","<=",to).limit(400).get();for(const d of sn.docs)if(!d.data().anulado)liq[u+"|"+d.data().dia]=d.data()}catch(e){}
     say("Juntando datos… "+esc((personName(u)||"").split(" ")[0]))}
   let eg=[];try{const sn=await egCol().where("dia",">=",from).where("dia","<=",to).limit(3000).get();eg=sn.docs.map(d=>d.data()).filter(x=>x.dia>=from&&x.dia<=to)}catch(e){eg=egRange(from,to)}
   const fin=ent.filter(([,d])=>!isCamino(d)&&!d.anulada).sort((a,b)=>(a[1].dia+String(a[1].criadoEm||0).padStart(15,"0"))<(b[1].dia+String(b[1].criadoEm||0).padStart(15,"0"))?-1:1);
@@ -4563,7 +4563,7 @@ const sameAux=u=>{if(!isAux(u))return[u];const k=norm((S.people.get(u)||{}).nome
 async function openHist(u){edit=null;const nm=personName(u)||"Delivery";const us=sameAux(u);
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Historial">${sheetHead(icSvg("calendar")+" Historial de "+esc(nm))}<div class="empty">Cargando…</div></div></div>`;
   let items=[],pag={};for(const x of us){try{const sn=await colFor(x).where("dia",">=","2000-01-01").limit(5000).get();items.push(...sn.docs.map(d=>[x+"|"+d.id,{...d.data(),_u:x,_id:d.id}]).filter(([,d])=>!isCamino(d)&&!d.anulada))}catch(e){items.push(...allItems().filter(([,d])=>d._u===x&&!isCamino(d)))}
-    try{const lq=await db.collection("liq/"+x+"/dias").limit(3000).get();for(const d of lq.docs)pag[x+"|"+d.id]=d.data()}catch(e){}}
+    try{const lq=await db.collection("liq/"+x+"/dias").limit(3000).get();for(const d of lq.docs)if(!d.data().anulado)pag[x+"|"+d.id]=d.data()}catch(e){}}
   for(const[k,p]of S.pagos)if(us.includes(k.split("|")[0]))pag[k]=p;
   const by=new Map();for(const e of items){const dia=e[1].dia;if(!dia)continue;const kk=e[1]._u+"|"+dia;if(!by.has(kk))by.set(kk,[]);by.get(kk).push(e)}
   const dias=[...by].map(([kk,l])=>({kk,dia:kk.split("|")[1],s:stats(l),q:[...new Set(l.map(([,d])=>d.quien).filter(Boolean))]})).sort((a,b)=>a.dia<b.dia?1:-1);
@@ -4636,11 +4636,16 @@ function invCheck(){if(!S.owner||S.mode!=="db"||!db||document.body.classList.con
 async function invCopyCol(from,to,del){const sn=await db.collection(from).get();let n=0;
   for(let i=0;i<sn.docs.length;i+=400){const b=db.batch();for(const d of sn.docs.slice(i,i+400)){b.set(db.collection(to).doc(d.id),d.data());n++}await b.commit()}
   return sn.docs}
-async function invBorrar(docs){for(let i=0;i<docs.length;i+=400){const b=db.batch();for(const d of docs.slice(i,i+400))b.delete(d.ref);await b.commit()}}
+/* v231: de a 15 por lote: cada borrado verifica en las reglas que el documento ya esté en el archivo (máx. 20 consultas por lote) */
+async function invBorrar(docs){for(let i=0;i<docs.length;i+=15){const b=db.batch();for(const d of docs.slice(i,i+15))b.delete(d.ref);await b.commit()}}
 async function invTraspaso(a,b){const sa=S.people.get(a)||{};const nm=sa.nome||"";
   const cols=[["turnos/"+a+"/entregas","turnos/"+b+"/entregas"],["turnos/"+a+"/gastos","turnos/"+b+"/gastos"],["turnos/"+a+"/caja","turnos/"+b+"/caja"],["turnos/"+a+"/log","turnos/"+b+"/log"],["turnos/"+a+"/cambios","turnos/"+b+"/cambios"],["turnos/"+a+"/ocur","turnos/"+b+"/ocur"],["liq/"+a+"/dias","liq/"+b+"/dias"],["liq/"+a+"/movs","liq/"+b+"/movs"]];
+  /* v231: antes de mover nada, todo queda archivado en archivo/<cuenta vieja>/… (no se puede editar ni borrar). Si el archivo falla, no se mueve nada */
+  const arqKey=f=>f.startsWith("liq/")?"liq_"+f.split("/")[2]:f.split("/")[2];
+  for(const[f]of cols){const sn=await db.collection(f).get();for(let i=0;i<sn.docs.length;i+=400){const bt=db.batch();for(const d of sn.docs.slice(i,i+400))bt.set(db.collection("archivo/"+a+"/"+arqKey(f)).doc(d.id),{...d.data(),_arq:{de:f+"/"+d.id,para:b,em:Date.now(),por:S.me||""}});await bt.commit()}}
   const viejos=[];for(const[f,t]of cols){viejos.push(...await invCopyCol(f,t))}
-  try{const hs=await db.collection("liq/"+a+"/hist").get();for(const d of hs.docs)await db.collection("liq/"+b+"/hist").doc(d.id).set({...d.data(),trasDe:a,trasPor:S.me||""})}catch(e){} /* v231: el historial financiero se copia (marcado como traspaso) y no se borra */
+  try{const hs=await db.collection("liq/"+a+"/hist").get();for(const d of hs.docs)await db.collection("liq/"+b+"/hist").doc(d.id).set({...d.data(),trasDe:a,trasPor:S.me||""})}catch(e){}
+  await histAdd(b,"tras_"+a,{tipo:"traspaso",monto:0,nota:"Cuenta de "+nm+" pasada a la app (archivo: "+a+")",trasDe:a}); /* v231: el historial financiero se copia (marcado como traspaso) y no se borra */
   const keep={};for(const k of["tel","pct","horario","genero","auxNombres"])if(sa[k]!==undefined)keep[k]=sa[k];
   await db.doc("turnos/"+b).set({...keep,nome:nm,aux:!!sa.aux,...(sa.aux?{auxHoy:{dia:today(),nome:nm,em:Date.now()}}:{}),aprobado:true,aprobadoEm:Date.now(),baja:false,conv:null,invCode:null},{merge:true});
   try{const r=await db.doc("ranking/"+a).get();if(r.exists){const x=r.data();await db.doc("ranking/"+b).set({nome:nm,...(x.foto?{foto:x.foto}:{})},{merge:true});await db.doc("ranking/"+a).delete()}}catch(e){}
