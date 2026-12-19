@@ -1,0 +1,36 @@
+# Pruebas automáticas (no publica nada): reglas de Firestore en el emulador + pruebas del app en modo demo.
+name: Pruebas Caja de Entregas
+on:
+  push:
+    branches: [auditoria-v231]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reglas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm i --no-save firebase-tools@13 @firebase/rules-unit-testing@4 firebase@11
+      - run: cp tests/firebase.json firebase.json && npx firebase emulators:exec --only firestore --project demo-caja "node tests/rules.test.mjs"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resultado-reglas, path: tests/resultado-reglas.json }
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          sed -i 's#executable_path="/usr/bin/google-chrome", ##' tests/fase2_test.py
+          mkdir -p /tmp/w
+          python -m http.server 8765 >/dev/null 2>&1 &
+          sleep 1
+          python tests/fase2_test.py
+          python tests/traspaso_test.py
