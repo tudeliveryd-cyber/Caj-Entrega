@@ -1,4 +1,4 @@
-/* Caja de Entregas · v232 · liquidación idempotente (Tu Delivery)
+/* Caja de Entregas · v232/v233 · liquidación idempotente (Tu Delivery)
    Una liquidación (Pagó este día, Pagó hasta ayer, Marcar pagado, Saldar todo) es UNA transacción de Firestore:
    - lee los días, los pagos a cerrar y los pagos parciales a usar;
    - si algo no está como se mostró en pantalla (otro administrador ya liquidó, un pago cambió…), no escribe nada;
@@ -75,6 +75,12 @@
       }
       cerrar.forEach((m, i) => tx.set(cRef[i], { abierto: false, cerradoEm: now, op }, { merge: true }));
       if (marca) tx.set(marca, { tipo: "saldo_cero", monto: -Math.round(plan.saldo || 0), nota: plan.nota || "", em: now, por: me, op });
+      // v233 · Livro Financeiro Central (desligado hasta aprobar el modo sombra): el dinero recibido en esta liquidación,
+      // en la misma transacción y con identificador fijo → una sola línea aunque haya concurrencia.
+      if (plan.livro) {
+        const recibido = plan.modo === "dias" ? falta - usado : Math.round(plan.saldo || 0);
+        if (recibido !== 0) tx.set(db.doc("livro/" + u + "/mov/liq_" + op), { tipo: "liquidacion", valor: -recibido, dia: opt.dia || "", em: now, por: me, op, ref: "liq/" + u + "/dias" });
+      }
       return { op, usado };
     });
   }

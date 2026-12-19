@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, collection, writeBatch } from "firebase/firestore";
 
-const env = await initializeTestEnvironment({ projectId: "demo-caja", firestore: { rules: readFileSync("firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
+const env = await initializeTestEnvironment({ projectId: "demo-caja", firestore: { rules: readFileSync(process.env.RULES || "firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
 const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const ayer = new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10);
 const db = (uid, tok) => env.authenticatedContext(uid, tok || {}).firestore();
@@ -282,6 +282,44 @@ await liquidar(dueno, "c5", { modo: "dias", dias: planDias, consumir: [] }, { me
   const c = await contar("c5");
   await chequear("repetir la misma liquidación después: se rechaza (ya liquidado) y no duplica", e && e.caja === "CAMBIO" && c.liq === 2, `rechazo ${e && e.caja} · liquidaciones ${c.liq}`); }
 await no("delivery intenta liquidar su propia cuenta con la misma función", liquidar(gabi, "gabi", { modo: "dias", dias: [{ dia: "2026-12-20", saldo: 1, full: { saldo: 1, total: 1 }, pagado: null }], consumir: [] }, { me: "gabi", now: Date.now() }));
+
+G("Gastos de la empresa (v233): anular en vez de borrar");
+await ok("dueño carga un gasto de la empresa", setDoc(doc(dueno, "empresa/datos/gastos/eg1"), { valor: 50000, tipo: "premio", dia: "2026-12-19" }));
+await ok("dueño corrige un gasto", updateDoc(doc(dueno, "empresa/datos/gastos/eg1"), { valor: 60000 }));
+await ok("dueño anula el gasto (queda guardado)", updateDoc(doc(dueno, "empresa/datos/gastos/eg1"), { anulado: true, anulPor: "dueno", anulEm: 1 }));
+await no("dueño modifica un gasto ya anulado", updateDoc(doc(dueno, "empresa/datos/gastos/eg1"), { valor: 1, anulado: false }));
+await no("dueño BORRA un gasto de la empresa", deleteDoc(doc(dueno, "empresa/datos/gastos/eg1")));
+await no("socio BORRA un gasto de la empresa", deleteDoc(doc(socio, "empresa/datos/gastos/eg1")));
+await no("delivery lee los gastos de la empresa", getDoc(doc(gabi, "empresa/datos/gastos/eg1")));
+await no("delivery carga un gasto de la empresa", setDoc(doc(gabi, "empresa/datos/gastos/eg2"), { valor: 1 }));
+await ok("cierre del mes de la empresa sigue funcionando", setDoc(doc(dueno, "empresa/datos/meses/2026-12"), { total: 1 }));
+
+G("Livro Financeiro Central (v233, etapa 1)");
+const L = (x = {}) => ({ tipo: "pago", valor: -30000, dia: "2026-12-19", em: 1, por: "dueno", ...x });
+await ok("dueño agrega una línea válida", setDoc(doc(dueno, "livro/gabi/mov/l1"), L()));
+await ok("socio agrega una línea firmada por él", setDoc(doc(socio, "livro/gabi/mov/l2"), L({ tipo: "deuda", valor: 50000, por: "socio1" })));
+await no("valor con decimales", setDoc(doc(dueno, "livro/gabi/mov/l3"), L({ valor: 100.5 })));
+await no("valor como texto", setDoc(doc(dueno, "livro/gabi/mov/l4"), L({ valor: "100" })));
+await no("tipo desconocido", setDoc(doc(dueno, "livro/gabi/mov/l5"), L({ tipo: "regalo" })));
+await no("línea firmada por otro", setDoc(doc(dueno, "livro/gabi/mov/l6"), L({ por: "socio1" })));
+await no("línea sin día", setDoc(doc(dueno, "livro/gabi/mov/l7"), { tipo: "pago", valor: -1, em: 1, por: "dueno" }));
+await no("estorno sin decir qué corrige", setDoc(doc(dueno, "livro/gabi/mov/l8"), L({ tipo: "estorno", valor: 30000 })));
+await ok("estorno que apunta a la línea original", setDoc(doc(dueno, "livro/gabi/mov/l9"), L({ tipo: "estorno", valor: 30000, estornoDe: "l1" })));
+await no("dueño modifica una línea", updateDoc(doc(dueno, "livro/gabi/mov/l1"), { valor: 0 }));
+await no("dueño reescribe una línea", setDoc(doc(dueno, "livro/gabi/mov/l1"), L({ valor: 0 })));
+await no("dueño BORRA una línea", deleteDoc(doc(dueno, "livro/gabi/mov/l1")));
+await no("delivery agrega una línea a su favor", setDoc(doc(gabi, "livro/gabi/mov/x"), L({ valor: -999999, por: "gabi" })));
+await ok("delivery lee su libro", getDoc(doc(gabi, "livro/gabi/mov/l1")));
+await no("Juan lee el libro de Gabi", getDoc(doc(juan, "livro/gabi/mov/l1")));
+await sembrar("c6", [["p6", 4000]]);
+{ const plan = { modo: "dias", dias: planDias, consumir: [{ id: "p6", monto: 4000 }], livro: true };
+  const rs = await Promise.allSettled([dueno, socio].map(db_ => liquidar(db_, "c6", plan, { me: db_ === dueno ? "dueno" : "socio1", now: Date.now(), dia: "2026-12-19" })));
+  let lin = []; await env.withSecurityRulesDisabled(async c => { lin = (await getDocs(collection(c.firestore(), "livro/c6/mov"))).docs.map(d => d.data()) });
+  await chequear("liquidación concurrente con el Libro: una sola línea, por el dinero recibido (15.000 − 4.000 ya pagados)", exito(rs) === 1 && lin.length === 1 && lin[0].valor === -11000, `éxitos ${exito(rs)} · líneas ${lin.length} · valor ${lin[0] && lin[0].valor}`); }
+await sembrar("c7", [["ab7", 2000]]);
+{ const rs = await Promise.allSettled([1, 2, 3].map(() => liquidar(dueno, "c7", { modo: "todo", dias: planDias, cerrar: [{ id: "ab7", monto: 2000 }], saldo: 13000, livro: true }, { me: "dueno", now: Date.now(), dia: "2026-12-19" })));
+  let lin = []; await env.withSecurityRulesDisabled(async c => { lin = (await getDocs(collection(c.firestore(), "livro/c7/mov"))).docs.map(d => d.data()) });
+  await chequear("Saldar todo con el Libro, 3 toques a la vez: una sola línea de 13.000", exito(rs) === 1 && lin.length === 1 && lin[0].valor === -13000, `éxitos ${exito(rs)} · líneas ${lin.length}`); }
 
 G("Compatibilidad: lo que hace el app v230 con las reglas nuevas");
 await ok("v230 delivery: carga entrega (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c230"), E()));
