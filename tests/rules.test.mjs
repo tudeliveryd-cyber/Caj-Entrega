@@ -216,6 +216,24 @@ await no("reintento que reescribe lo ya archivado es rechazado (por eso el app v
 await ok("reintento archiva solo lo que faltaba", (async () => { const b = writeBatch(dueno); for (const i of [1, 2]) b.set(doc(dueno, "archivo/viejo2/entregas/w" + i), { valor: 10000, _arq: { de: "turnos/viejo2/entregas/w" + i } }); await b.commit() })());
 await ok("y después borra lo vivo ya archivado", (async () => { const b = writeBatch(dueno); for (const i of [0, 1, 2]) b.delete(doc(dueno, "turnos/viejo2/entregas/w" + i)); await b.commit() })());
 
+G("Traspaso v232: mover en un lote atómico (crear en la nueva + borrar de la vieja)");
+await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+  await setDoc(doc(f, "turnos/viejo3"), { nome: "Luis", aprobado: true, sinApp: true });
+  await setDoc(doc(f, "turnos/nuevo3"), { nome: "Luis", aprobado: false, conv: "viejo3" });
+  for (const i of [0, 1, 2]) await setDoc(doc(f, "turnos/viejo3/entregas/z" + i), { valor: 10000, metodo: "efectivo", dia: "2026-11-03" });
+  for (const i of [0, 1]) await setDoc(doc(f, "archivo/viejo3/entregas/z" + i), { valor: 10000, _arq: { de: "turnos/viejo3/entregas/z" + i } }); });
+await ok("dueño marca la cuenta vieja como 'en traspaso'", setDoc(doc(dueno, "turnos/viejo3"), { trasPara: "nuevo3", trasEm: 1 }, { merge: true }));
+await no("lote con un documento SIN archivar es rechazado entero (no crea nada en la nueva)", (async () => { const b = writeBatch(dueno); for (const i of [0, 2]) { b.set(doc(dueno, "turnos/nuevo3/entregas/z" + i), { valor: 10000 }); b.delete(doc(dueno, "turnos/viejo3/entregas/z" + i)) } await b.commit() })());
+await env.withSecurityRulesDisabled(async c => { const n = (await getDocs(collection(c.firestore(), "turnos/nuevo3/entregas"))).size;
+  await t("tras el rechazo la cuenta nueva sigue vacía (" + n + ")", n === 0 ? Promise.resolve() : Promise.reject(new Error("se creó algo")), "permitido") });
+await ok("lote con documentos archivados: se mueven (crear + borrar juntos)", (async () => { const b = writeBatch(dueno); for (const i of [0, 1]) { b.set(doc(dueno, "turnos/nuevo3/entregas/z" + i), { valor: 10000 }); b.delete(doc(dueno, "turnos/viejo3/entregas/z" + i)) } await b.commit() })());
+await ok("lote de 15 movimientos (30 escrituras) dentro del límite de las reglas", (async () => {
+  await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (let i = 0; i < 15; i++) { await setDoc(doc(f, "turnos/viejo3/gastos/q" + i), { valor: 1 }); await setDoc(doc(f, "archivo/viejo3/gastos/q" + i), { valor: 1 }) } });
+  const b = writeBatch(dueno); for (let i = 0; i < 15; i++) { b.set(doc(dueno, "turnos/nuevo3/gastos/q" + i), { valor: 1 }); b.delete(doc(dueno, "turnos/viejo3/gastos/q" + i)) } await b.commit() })());
+await no("la cuenta nueva (sin aprobar) no puede aprobarse a sí misma", updateDoc(doc(db("nuevo3"), "turnos/nuevo3"), { aprobado: true }));
+await no("la cuenta nueva no puede mover documentos de la vieja", (async () => { const b = writeBatch(db("nuevo3")); b.set(doc(db("nuevo3"), "turnos/nuevo3/entregas/z2"), { valor: 10000 }); b.delete(doc(db("nuevo3"), "turnos/viejo3/entregas/z2")); await b.commit() })());
+await ok("cierre en una gravación: nueva aprobada + vieja de baja", (async () => { const b = writeBatch(dueno); b.set(doc(dueno, "turnos/nuevo3"), { aprobado: true, conv: null }, { merge: true }); b.set(doc(dueno, "turnos/viejo3"), { baja: true, fusionado: "nuevo3", trasPara: null }, { merge: true }); await b.commit() })());
+
 G("Compatibilidad: lo que hace el app v230 con las reglas nuevas");
 await ok("v230 delivery: carga entrega (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c230"), E()));
 await ok("v230 delivery: anotado nace pendiente (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c231"), E({ metodo: "anotado", conf: "pend" })));

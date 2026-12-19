@@ -35,3 +35,4 @@ jobs:
           python tests/fase2_test.py
           python tests/traspaso_test.py
           python tests/v232_test.py
+          python tests/v232_correcoes_test.py

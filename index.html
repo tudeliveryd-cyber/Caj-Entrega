@@ -1816,7 +1816,7 @@ function startDemo(modo){
   const user={uid:me,email:"demo@tudelivery",emailVerified:true,getIdToken(){return Promise.resolve("")},reload(){return Promise.resolve()}};
   user.sendEmailVerification=()=>Promise.resolve();
   /* solo en modo demo: acceso para las pruebas automáticas (tests/), nunca con datos reales */
-  window.__T={store,notify,S,movs,cuenta:u=>cuentaDe(u),login:m=>auth.signInWithEmailAndPassword(m,"demo"),traspaso:(a,b)=>invTraspaso(a,b),noPerm:()=>noPerm(),panel:()=>viewPanel()};
+  window.__T={store,notify,S,movs,cuenta:u=>cuentaDe(u),login:m=>auth.signInWithEmailAndPassword(m,"demo"),traspaso:(a,b)=>invTraspaso(a,b),fs,noPerm:()=>noPerm(),panel:()=>viewPanel()};
   const go=()=>{auth.currentUser=user;setTimeout(()=>{hideLogin();boot(fs,user)},250)};
   auth={currentUser:null,signOut(){return Promise.resolve()},onAuthStateChanged(){},setPersistence(){},
     sendPasswordResetEmail(){return Promise.resolve()},
@@ -3281,15 +3281,22 @@ async function openHistFin(u){layer.innerHTML=`<div class="scrim" data-close><di
   <div class="list">${l.length?l.map(h=>`<div class="cta-it"><span>${ddmm(keyOf(new Date(h.em)))} ${hhmm(h.em)} · ${esc(HIST_T[h.tipo]||h.tipo)}${h.dia?" · día "+ddmm(h.dia):""}<small>${h.nota?esc(h.nota)+" · ":""}${esc(personName(h.por)||"")}</small></span><b class="num ${h.tipo==="deuda"?"c-due":/^estorno|uso_abono|saldo_cero/.test(h.tipo)?"":"c-cash"}">${gs(Math.abs(h.monto||0))}</b></div>`).join(""):`<div class="empty">Sin movimientos registrados todavía.</div>`}</div>
   <button type="button" class="ghost" data-cuenta="${esc(u)}">Volver</button>`}
 /* v232 · confirmación de "Saldar todo": muestra el valor, los días y los pagos que se cierran, y avisa si incluye hoy */
-function openSaldarConf(u){const c=cuentaDe(u);const nm=personName(u)||"el delivery";const hoyD=c.dias.find(x=>x.dia===today());
+/* v232 · lo que se va a saldar y su "huella": valor total + cada día (saldo, total, entregas) + cada pago/deuda abierto.
+   La confirmación guarda la huella de lo que se mostró; al confirmar se recalcula y, si cambió algo, no se salda. */
+function saldarPlan(u,modo){const c0=cuentaDe(u);const exHoy=modo==="exhoy";const hoy=today();
+  const c=exHoy?{...c0,dias:c0.dias.filter(x=>x.dia!==hoy),saldo:c0.saldo-c0.dias.filter(x=>x.dia===hoy).reduce((a,x)=>a+x.s.saldo,0)}:c0;
+  const sig=JSON.stringify([modo,hoy,Math.round(c.saldo),c.dias.map(x=>[x.dia,Math.round(x.s.saldo),(x.full||x.s).total,(x.full||x.s).n]),c.ms.map(m=>[m._id,m.tipo,m.monto])]);
+  return{c,exHoy,sig}}
+function openSaldarConf(u,antes){const c=cuentaDe(u);const nm=personName(u)||"el delivery";const hoyD=c.dias.find(x=>x.dia===today());
   const fila=(l,v,cl)=>`<div class="cta-it"><span>${l}</span><b class="num ${cl||""}">${v}</b></div>`;
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Saldar todo">${sheetHead("Saldar la cuenta de "+esc(nm))}
   <div class="cta-big ${c.saldo>0?"due":c.saldo<0?"cash":"ok"}"><span>${c.saldo>0?"Va a cobrar":c.saldo<0?"La empresa le paga":"Sin saldo"}</span><b class="num">${gs(Math.abs(c.saldo))}</b></div>
   <div class="list">${c.dias.map(x=>fila(ddmm(x.dia)+(x.pagado!=null?" · diferencia":"")+(x.dia===today()?" · <b>hoy</b>":""),(x.s.saldo<0?"− ":"")+gs(Math.abs(x.s.saldo)),x.s.saldo>0?"c-due":"c-cash")).join("")}
   ${c.ms.map(m=>fila((m.tipo==="abono"?"Pago":"Deuda")+" del "+ddmm(keyOf(new Date(m.em)))+" · se cierra",(m.tipo==="abono"?"− ":"")+gs(m.monto),m.tipo==="abono"?"c-cash":"c-due")).join("")}</div>
+  ${antes!=null?`<p class="hint warn-line" style="margin:0"><b>El valor cambió mientras confirmabas.</b> Antes: ${gs(Math.abs(antes))} · ahora: ${gs(Math.abs(c.saldo))}. No se saldó nada: revisá y confirmá de nuevo.</p>`:""}
   ${hoyD?`<p class="hint warn-line" style="margin:0"><b>Incluye hoy (${ddmm(today())}).</b> Después de saldar, ${esc(nm)} no va a poder registrar más entregas hoy, y lo que tenga guardado sin señal para hoy va a ser rechazado.</p>`:""}
-  <button type="button" class="primary" data-saldarok="${esc(u)}|todo">Confirmar · ${hoyD?"saldar todo, incluido hoy":"dejar en cero"}</button>
-  ${hoyD&&(c.dias.length>1||c.ms.length)?`<button type="button" class="ghost" data-saldarok="${esc(u)}|exhoy">Saldar hasta ayer · hoy sigue abierto (${gs(Math.abs(c.saldo-hoyD.s.saldo))})</button>`:""}
+  <button type="button" class="primary" data-saldarok="${esc(u)}|todo" data-sig="${esc(saldarPlan(u,"todo").sig)}" data-ver="${Math.round(c.saldo)}">Confirmar · ${hoyD?"saldar todo, incluido hoy":"dejar en cero"}</button>
+  ${hoyD&&(c.dias.length>1||c.ms.length)?`<button type="button" class="ghost" data-saldarok="${esc(u)}|exhoy" data-sig="${esc(saldarPlan(u,"exhoy").sig)}" data-ver="${Math.round(c.saldo-hoyD.s.saldo)}">Saldar hasta ayer · hoy sigue abierto (${gs(Math.abs(c.saldo-hoyD.s.saldo))})</button>`:""}
   <button type="button" class="ghost" data-cuenta="${esc(u)}">Cancelar</button></div></div>`}
 /* una sola forma de liquidar días: guarda cada día completo y usa los pagos parciales abiertos solo por lo que faltaba (la diferencia) */
 async function liquidarDias(u,dias){let falta=0;for(const x of dias){await setPago(u,x.dia,x.full||x.s);falta+=Math.round(x.s.saldo)}return await consumirAbonos(u,falta)}
@@ -4657,24 +4664,34 @@ async function invCopyCol(from,to,del){const sn=await db.collection(from).get();
   return sn.docs}
 /* v231: de a 15 por lote: cada borrado verifica en las reglas que el documento ya esté en el archivo (máx. 20 consultas por lote) */
 async function invBorrar(docs){for(let i=0;i<docs.length;i+=15){const b=db.batch();for(const d of docs.slice(i,i+15))b.delete(d.ref);await b.commit()}}
+/* v232 · traspaso de una cuenta "sin app" (a) a la cuenta nueva del delivery (b), seguro ante cortes de internet:
+   1) todo lo de la cuenta vieja se ARCHIVA (archivo/<a>/…, no se puede editar ni borrar); lo ya archivado se saltea
+   2) cada documento se MUEVE en un lote atómico: se crea en la cuenta nueva y se borra de la vieja en la MISMA gravación
+      → en ningún momento está en las dos cuentas (no se cuenta dos veces) ni en ninguna (siempre está en una + el archivo)
+   3) el historial financiero se COPIA (no se borra) salteando lo ya copiado; el registro "Traspaso de cuenta" se crea una vez
+   4) recién al final, en UNA gravación: la cuenta nueva queda aprobada y la vieja dada de baja.
+   Si se corta en cualquier punto, la cuenta nueva sigue sin aprobar y el app del dueño vuelve a intentar solo (invCheck) desde donde quedó. */
 async function invTraspaso(a,b){const sa=S.people.get(a)||{};const nm=sa.nome||"";
-  const cols=[["turnos/"+a+"/entregas","turnos/"+b+"/entregas"],["turnos/"+a+"/gastos","turnos/"+b+"/gastos"],["turnos/"+a+"/caja","turnos/"+b+"/caja"],["turnos/"+a+"/log","turnos/"+b+"/log"],["turnos/"+a+"/cambios","turnos/"+b+"/cambios"],["turnos/"+a+"/ocur","turnos/"+b+"/ocur"],["liq/"+a+"/dias","liq/"+b+"/dias"],["liq/"+a+"/movs","liq/"+b+"/movs"]];
-  /* v231: antes de mover nada, todo queda archivado en archivo/<cuenta vieja>/… (no se puede editar ni borrar). Si el archivo falla, no se mueve nada */
-  const arqKey=f=>f.startsWith("liq/")?"liq_"+f.split("/")[2]:f.split("/")[2];
-  /* v232: si un traspaso anterior se cortó a la mitad, lo ya archivado se saltea (el archivo no se puede reescribir) y se sigue desde donde quedó */
-  for(const[f]of cols){const sn=await db.collection(f).get();const ya=new Set((await db.collection("archivo/"+a+"/"+arqKey(f)).get()).docs.map(d=>d.id));const nuevos=sn.docs.filter(d=>!ya.has(d.id));
-    for(let i=0;i<nuevos.length;i+=400){const bt=db.batch();for(const d of nuevos.slice(i,i+400))bt.set(db.collection("archivo/"+a+"/"+arqKey(f)).doc(d.id),{...d.data(),_arq:{de:f+"/"+d.id,para:b,em:Date.now(),por:S.me||""}});await bt.commit()}}
-  const viejos=[];for(const[f,t]of cols){viejos.push(...await invCopyCol(f,t))}
-  /* v232: el historial se copia registro por registro; lo que ya se copió en un intento anterior se saltea */
+  const subs=["entregas","gastos","caja","log","cambios","ocur"].map(c=>["turnos/"+a+"/"+c,"turnos/"+b+"/"+c,c]).concat(["dias","movs"].map(c=>["liq/"+a+"/"+c,"liq/"+b+"/"+c,"liq_"+c]));
+  await db.doc("turnos/"+a).set({trasPara:b,trasEm:Date.now()},{merge:true});
+  /* 1 · archivo */
+  for(const[f,,k]of subs){const sn=await db.collection(f).get();if(!sn.docs.length)continue;const ya=new Set((await db.collection("archivo/"+a+"/"+k).get()).docs.map(d=>d.id));const nuevos=sn.docs.filter(d=>!ya.has(d.id));
+    for(let i=0;i<nuevos.length;i+=400){const bt=db.batch();for(const d of nuevos.slice(i,i+400))bt.set(db.collection("archivo/"+a+"/"+k).doc(d.id),{...d.data(),_arq:{de:f+"/"+d.id,para:b,em:Date.now(),por:S.me||""}});await bt.commit()}}
+  /* 2 · mover: crear en la nueva + borrar de la vieja en el mismo lote (de a 15: las reglas verifican el archivo de cada uno) */
+  for(const[f,t]of subs){const sn=await db.collection(f).get();
+    for(let i=0;i<sn.docs.length;i+=15){const bt=db.batch();for(const d of sn.docs.slice(i,i+15)){bt.set(db.collection(t).doc(d.id),d.data());bt.delete(d.ref)}await bt.commit()}}
+  /* 3 · historial: se copia y nunca se borra */
   {const hs=await db.collection("liq/"+a+"/hist").get();const ya=new Set((await db.collection("liq/"+b+"/hist").get()).docs.map(d=>d.id));
     for(const d of hs.docs){if(ya.has(d.id))continue;await db.collection("liq/"+b+"/hist").doc(d.id).set({...d.data(),trasDe:a,trasPor:S.me||""})}}
-  if(!(await db.doc("liq/"+b+"/hist/tras_"+a).get()).exists)await histAdd(b,"tras_"+a,{tipo:"traspaso",monto:0,nota:"Cuenta de "+nm+" pasada a la app (archivo: "+a+")",trasDe:a}); /* v231: el historial financiero se copia (marcado como traspaso) y no se borra */
-  const keep={};for(const k of["tel","pct","horario","genero","auxNombres"])if(sa[k]!==undefined)keep[k]=sa[k];
-  await db.doc("turnos/"+b).set({...keep,nome:nm,aux:!!sa.aux,...(sa.aux?{auxHoy:{dia:today(),nome:nm,em:Date.now()}}:{}),aprobado:true,aprobadoEm:Date.now(),baja:false,conv:null,invCode:null},{merge:true});
+  if(!(await db.doc("liq/"+b+"/hist/tras_"+a).get()).exists)await histAdd(b,"tras_"+a,{tipo:"traspaso",monto:0,nota:"Cuenta de "+nm+" pasada a la app (archivo: "+a+")",trasDe:a});
   try{const r=await db.doc("ranking/"+a).get();if(r.exists){const x=r.data();await db.doc("ranking/"+b).set({nome:nm,...(x.foto?{foto:x.foto}:{})},{merge:true});await db.doc("ranking/"+a).delete()}}catch(e){}
+  /* 4 · cierre en una sola gravación: nueva aprobada + vieja de baja */
+  const keep={};for(const k of["tel","pct","horario","genero","auxNombres"])if(sa[k]!==undefined)keep[k]=sa[k];
+  const fin=db.batch();
+  fin.set(db.doc("turnos/"+b),{...keep,nome:nm,aux:!!sa.aux,...(sa.aux?{auxHoy:{dia:today(),nome:nm,em:Date.now()}}:{}),aprobado:true,aprobadoEm:Date.now(),baja:false,conv:null,invCode:null},{merge:true});
+  fin.set(db.doc("turnos/"+a),{baja:true,fusionado:b,invCode:null,trasPara:null,trasFin:Date.now()},{merge:true});
+  await fin.commit();
   S.people.set(a,{...sa,baja:true,fusionado:b});
-  await invBorrar(viejos);
-  await db.doc("turnos/"+a).set({baja:true,fusionado:b,invCode:null},{merge:true});
   if(S.filter===a)S.filter=b;toast(nm+" ya entró a la app · sus entregas pasaron a su cuenta");render(true)}
 function viewSol(){
   if(S.mode!=="db")return `<div class="empty">Las solicitudes funcionan cuando la app está conectada a la cuenta.</div>`;
@@ -5256,8 +5273,10 @@ layer.addEventListener("click",async e=>{
     if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo para confirmar "+ddmm(dia);return}
     await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,[x]);render(true);openCuenta(u);toast(ddmm(dia)+" saldado"+(us?" · usó pagos de "+gs(us):" · "+gs(Math.abs(x.s.saldo))))}catch(err){toast("No se guardó.")}});return}
   if(t.dataset.saldar){openSaldarConf(t.dataset.saldar);return}
-  if(t.dataset.saldarok){const[u,modo]=t.dataset.saldarok.split("|");const c0=cuentaDe(u);const exHoy=modo==="exhoy";
-    const c=exHoy?{...c0,dias:c0.dias.filter(x=>x.dia!==today()),saldo:c0.saldo-c0.dias.filter(x=>x.dia===today()).reduce((a,x)=>a+x.s.saldo,0)}:c0;closeSheet();if(BUSY.has("liq|"+u))return;BUSY.add("liq|"+u);try{histAdd(u,"cero_"+Date.now(),{tipo:"saldo_cero",monto:-c.saldo,nota:(c.saldo>0?"Cobrado ":c.saldo<0?"Pagado ":"")+gs(Math.abs(c.saldo))+" · "+plural(c.dias.length,"día")+" · "+plural(c.ms.length,"movimiento")+(exHoy?" · hoy sigue abierto":"")});for(const x of c.dias)await setPago(u,x.dia,x.full||x.s);
+  if(t.dataset.saldarok){const[u,modo]=t.dataset.saldarok.split("|");if(t.disabled||BUSY.has("liq|"+u))return;
+    /* v232: se recalcula en este momento; si no es exactamente lo que se mostró, no se salda y se vuelve a mostrar con el valor nuevo */
+    const{c,exHoy,sig}=saldarPlan(u,modo);if(sig!==t.dataset.sig){openSaldarConf(u,Number(t.dataset.ver));return}
+    BUSY.add("liq|"+u);layer.querySelectorAll("[data-saldarok]").forEach(b=>b.disabled=true);closeSheet();try{histAdd(u,"cero_"+Date.now(),{tipo:"saldo_cero",monto:-c.saldo,nota:(c.saldo>0?"Cobrado ":c.saldo<0?"Pagado ":"")+gs(Math.abs(c.saldo))+" · "+plural(c.dias.length,"día")+" · "+plural(c.ms.length,"movimiento")+(exHoy?" · hoy sigue abierto":"")});for(const x of c.dias)await setPago(u,x.dia,x.full||x.s);
       for(const m of c.ms){movs.delete(u+"|"+m._id);await sendW(db.collection("liq/"+u+"/movs").doc(m._id).set({abierto:false,cerradoEm:Date.now()},{merge:true}))}
       render(true);toast(exHoy?"Saldado hasta ayer · hoy sigue abierto para "+personName(u):"Cuenta de "+personName(u)+" en cero ✅")}catch(err){toast("No se guardó.")}finally{BUSY.delete("liq|"+u)}return}
   if(t.dataset.vpick){S.filter=t.dataset.vpick;closeSheet();render(true);window.scrollTo(0,0);return}
