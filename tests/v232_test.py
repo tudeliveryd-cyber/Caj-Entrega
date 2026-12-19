@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     av = keys(pg, "turnos/demo/alertas/")
     ok("P01 el app del delivery registra el 'sin permiso' una sola vez (no repite en 5 min)", len(av) == 1, json.dumps(av))
     d0 = pg.evaluate(f"__T.store.get('{av[0]}')") if av else {}
-    ok("P02 el aviso guarda tipo, fecha y versión", d0.get("tipo") == "permiso" and d0.get("ver") == "232", json.dumps(d0))
+    ok("P02 el aviso guarda tipo, fecha y versión", d0.get("tipo") == "permiso" and d0.get("ver") == pg.evaluate("APPV"), json.dumps(d0))
     pg.evaluate("__T.S.owner=true;__T.S.mode='demo'")
     put(pg, "turnos/gabi/alertas/x1", {"tipo": "permiso", "em": int(time.time() * 1000), "ver": "230", "dia": dia(pg, 0)}); pg.wait_for_timeout(500)
     html = pg.evaluate("__T.panel()")
