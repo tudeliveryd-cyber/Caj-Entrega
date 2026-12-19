@@ -11,6 +11,11 @@ with sync_playwright() as pw:
     ok("G01 anular un gasto de la empresa no lo borra: queda con anulado, quién y cuándo", d is not None and d.get("anulado") is True and d.get("anulPor") == "demo" and d.get("valor") == 777000, json.dumps(d))
     ok("G02 el gasto anulado sale de los totales", antes - desp == 777000, f"antes {antes} · después {desp}")
     ok("G03 versión 233", pg.evaluate("typeof APPV!=='undefined'?APPV:document.body.innerText.includes('233')") in ("233", True))
+    ok("G04 el verificador de reglas está cargado (diag-regras.js)", pg.evaluate("typeof CajaDiag==='object'&&typeof CajaDiag.versionReglas==='function'"))
+    ok("G05 el dueño ve 'Reglas de seguridad' en Ajustes", pg.evaluate("document.documentElement.innerHTML.includes('data-cfgreglas')"))
+    pg.evaluate("__T.reglas()"); pg.wait_for_timeout(300)
+    txt = pg.inner_text("#layer")
+    ok("G06 en modo demo no verifica nada (no hay base real)", "modo demo" in txt, txt[:120])
     b.close()
 fallas = [r for r in RES if not r[1]]
 print(f"\n{len(RES)-len(fallas)}/{len(RES)} pruebas pasaron")

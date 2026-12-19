@@ -18,6 +18,7 @@ jobs:
       - run: npm i --no-save firebase-tools@13 @firebase/rules-unit-testing@4 firebase@11
       - run: cp tests/firebase.json firebase.json && npx firebase emulators:exec --only firestore --project demo-caja "node tests/rules.test.mjs"
       - run: npx firebase emulators:exec --only firestore --project demo-caja "node tests/compat_v231.test.mjs"
+      - run: npx firebase emulators:exec --only firestore --project demo-caja "node tests/diag_regras.test.mjs"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: resultado-reglas, path: tests/resultado-reglas.json }

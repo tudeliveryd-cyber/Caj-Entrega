@@ -1399,6 +1399,7 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="liquidacion.js"></script>
+<script src="diag-regras.js"></script>
 <!-- v232 · Firebase App Check: solo se carga si firebase-config.js tiene APPCHECK_SITE_KEY (hoy está vacío = apagado) -->
 <script>if(window.APPCHECK_SITE_KEY)document.write('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"><\/script>')</script>
 <script>
@@ -1821,7 +1822,7 @@ function startDemo(modo){
   const user={uid:me,email:"demo@tudelivery",emailVerified:true,getIdToken(){return Promise.resolve("")},reload(){return Promise.resolve()}};
   user.sendEmailVerification=()=>Promise.resolve();
   /* solo en modo demo: acceso para las pruebas automáticas (tests/), nunca con datos reales */
-  window.__T={store,notify,S,movs,cuenta:u=>cuentaDe(u),login:m=>auth.signInWithEmailAndPassword(m,"demo"),traspaso:(a,b)=>invTraspaso(a,b),fs,noPerm:()=>noPerm(),panel:()=>viewPanel()};
+  window.__T={store,notify,S,movs,cuenta:u=>cuentaDe(u),login:m=>auth.signInWithEmailAndPassword(m,"demo"),traspaso:(a,b)=>invTraspaso(a,b),fs,noPerm:()=>noPerm(),panel:()=>viewPanel(),reglas:()=>openReglas()};
   const go=()=>{auth.currentUser=user;setTimeout(()=>{hideLogin();boot(fs,user)},250)};
   auth={currentUser:null,signOut(){return Promise.resolve()},onAuthStateChanged(){},setPersistence(){},
     sendPasswordResetEmail(){return Promise.resolve()},
@@ -2033,6 +2034,7 @@ function openTema(){edit=null;const t=temaGet();const mode=t.mode||"auto",ac=t.a
     <div class="seg tema-seg" role="group">${[["n","Normal"],["g","Grande"],["xg","Muy grande"]].map(([k,l])=>`<button type="button" data-letra="${k}" aria-pressed="${(t.letra||"n")===k}">${l}</button>`).join("")}</div>
     <small class="hint" style="margin:0">Se guarda solo en este celular. Cada uno elige el suyo.</small>
     ${S.mode==="db"?`<div class="lbl">Configuraciones generales</div><div class="list cfg-list">
+      ${S.owner?`<button type="button" class="cfg-it" data-cfgreglas>${icSvg("chart")}<span>Reglas de seguridad<small>Ver qué versión está publicada en Firebase</small></span><span class="caja-go">›</span></button>`:""}
       ${S.owner?`<button type="button" class="cfg-it" data-cfgexp>${icSvg("chart")}<span>Respaldo de datos<small>Bajar el Excel del mes</small></span><span class="caja-go">›</span></button>`:""}
       ${S.owner?`<button type="button" class="cfg-it" data-cfglogs>${icSvg("clock")}<span>Registro de cambios<small>Quién editó o borró entregas</small></span><span class="caja-go">›</span></button>`:""}
       ${S.owner?"":`<button type="button" class="cfg-it" data-cfgsug>${icSvg("message")}<span>Sugerir una mejora<small>¿Algo te confunde o falta? Contale a la empresa</small></span><span class="caja-go">›</span></button>`}
@@ -4939,6 +4941,14 @@ function openGasto(){edit=null;const TT=G.emp?EGT:GT;
       <button type="button" class="primary g-add" id="gsave" ${G.val?"":"disabled"}>Agregar</button></div>
     <div class="field"><label for="gobs">Detalle (opcional)</label><input id="gobs" autocomplete="off" placeholder="Ej.: Shell ruta 6" value="${esc(G.obs)}"></div>
   </div></div>`;refreshG();setTimeout(()=>{const v=document.getElementById("gval");if(v&&!G.val)v.focus()},60)}
+/* v233 · ¿qué reglas de seguridad están publicadas? Intenta borrar documentos que no existen (no cambia ningún dato): ver diag-regras.js */
+async function openReglas(){edit=null;const box=m=>{layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Reglas de seguridad">${sheetHead("Reglas de seguridad")}${m}</div></div>`};
+  if(window.__T||S.mode!=="db"||!db||!window.CajaDiag){box(`<p class="hint" style="margin:0">Solo funciona conectado a la base (no en modo demo).</p>`);return}
+  if(!navigator.onLine){box(`<p class="hint" style="margin:0">Sin conexión. Probá de nuevo con internet.</p>`);return}
+  box(`<p class="hint" style="margin:0">Verificando…</p>`);
+  let v;try{v=await CajaDiag.versionReglas(db,S.me)}catch(e){box(`<p class="hint" style="margin:0">No se pudo verificar: ${esc(e&&e.code||e&&e.message||"error")}. Probá de nuevo.</p>`);return}
+  const txt={v231:"Publicadas: <b>reglas v231</b>. Las reglas v232 todavía NO están publicadas.",v232:"Publicadas: <b>reglas v232</b>.",v233:"Publicadas: <b>reglas v233</b>."}[v]||esc(v);
+  box(`<p style="margin:0 0 8px">${txt}</p><p class="hint" style="margin:0">Se verificó ${ddmm(today())} ${hhmm(Date.now())}. La prueba intenta borrar documentos que no existen, así que no cambia ningún dato.</p>`)}
 /* v232 · cada "sin permiso" de un delivery queda registrado (como mucho 1 cada 5 minutos) para que el dueño lo vea en el Panel */
 var PERMLAST=0;function permLog(){try{if(S.mode!=="db"||S.owner||!S.me||!db||Date.now()-PERMLAST<3e5)return;PERMLAST=Date.now();
   db.collection("turnos/"+S.me+"/alertas").doc(uid()).set({tipo:"permiso",em:Date.now(),dia:today(),ver:typeof APPV!=="undefined"?APPV:"",vista:S.view||"",online:navigator.onLine}).catch(()=>{})}catch(e){}}
@@ -5244,6 +5254,7 @@ layer.addEventListener("click",async e=>{
   if(t.dataset.aprobar){try{await aprobar(t.dataset.aprobar);toast("Delivery aprobado");setTimeout(openEquipo,400)}catch(err){toast("No se guardó.")}return}
   if(t.dataset.hist){openHist(t.dataset.hist);return}
   if(t.hasAttribute("data-cfgexp")){openExport();return}
+  if(t.hasAttribute("data-cfgreglas")){openReglas();return}
   if(t.hasAttribute("data-cfgfoto")){openFoto(S.me);return}
   if(t.dataset.fotodel){saveFoto(t.dataset.fotodel,"");closeSheet();return}
   if(t.dataset.fotoeq){openFoto(t.dataset.fotoeq);return}
