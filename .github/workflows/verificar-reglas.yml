@@ -1,0 +1,28 @@
+# Solo LECTURA: pregunta al Firebase de producción qué reglas de Firestore están publicadas y las compara con v231/v232/v233.
+# Usa una cuenta de servicio con el rol "Firebase Rules Viewer" (solo ver), guardada como secreto FIREBASE_RULES_VIEWER.
+# Ese rol no permite publicar, cambiar ni borrar reglas, ni leer o escribir datos.
+name: Verificar reglas publicadas (solo lectura)
+on:
+  push:
+    branches: [verificar-reglas]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar el secreto
+        env: { SA: "${{ secrets.FIREBASE_RULES_VIEWER }}" }
+        run: |
+          if [ -z "$SA" ]; then echo "### Falta el secreto FIREBASE_RULES_VIEWER (ver docs/verificar-reglas.md)" >> $GITHUB_STEP_SUMMARY; exit 1; fi
+      - uses: google-github-actions/auth@v2
+        id: auth
+        with:
+          credentials_json: "${{ secrets.FIREBASE_RULES_VIEWER }}"
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/firebase.readonly
+      - name: Leer la publicación activa y comparar
+        env: { TOKEN: "${{ steps.auth.outputs.access_token }}" }
+        run: node scripts/verificar-reglas.mjs | tee -a $GITHUB_STEP_SUMMARY
