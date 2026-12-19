@@ -129,6 +129,7 @@ await no("delivery borra su historial", deleteDoc(doc(gabi, "liq/gabi/hist/h1"))
 await ok("dueño agrega registro firmado por él", setDoc(doc(dueno, "liq/gabi/hist/h3"), { tipo: "liquidacion", monto: 9000, em: 3, por: "dueno" }));
 await no("dueño agrega registro firmado por otro", setDoc(doc(dueno, "liq/gabi/hist/h4"), { tipo: "liquidacion", monto: 9000, em: 3, por: "gabi" }));
 await no("dueño agrega registro sin fecha", setDoc(doc(dueno, "liq/gabi/hist/h5"), { tipo: "liquidacion", monto: 9000, por: "dueno" }));
+await no("dueño agrega registro sin tipo", setDoc(doc(dueno, "liq/gabi/hist/h6"), { monto: 9000, em: 3, por: "dueno" }));
 await no("dueño modifica el historial", updateDoc(doc(dueno, "liq/gabi/hist/h1"), { monto: 0 }));
 await no("dueño reescribe un registro (set encima)", setDoc(doc(dueno, "liq/gabi/hist/h1"), { tipo: "abono", monto: 0, em: 9, por: "dueno" }));
 await no("dueño BORRA el historial", deleteDoc(doc(dueno, "liq/gabi/hist/h1")));

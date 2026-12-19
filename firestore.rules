@@ -135,7 +135,7 @@ service cloud.firestore {
     // Historial financiero: solo se agrega, firmado por quien lo hace. Nadie lo edita ni lo borra.
     match /liq/{uid}/hist/{id} {
       allow read: if isAdmin() || isMe(uid);
-      allow create: if isAdmin() && request.resource.data.get('tipo', '') is string && request.resource.data.get('em', 0) is number
+      allow create: if isAdmin() && request.resource.data.get('tipo', null) is string && request.resource.data.get('em', null) is number
                     && (request.resource.data.get('por', '') == request.auth.uid || request.resource.data.get('trasPor', '') == request.auth.uid);
       allow update, delete: if false;
     }
