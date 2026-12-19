@@ -46,8 +46,8 @@ for (const [ver, archivo] of Object.entries(REGLAS)) {
   // verificador: dice la versión correcta y NUNCA borra un documento existente, aunque las reglas lo permitan
   t(`verificador (dueño) dice ${ver}`, await versionReglas(dueno, "dueno") === ver);
   let msg = ""; try { await _intentar(dueno, "turnos/dueno/alertas/real") } catch (e) { msg = e.message }
-  const sigue = await env.withSecurityRulesDisabled(async c => (await c.firestore().doc("turnos/dueno/alertas/real").get()).exists);
-  t("verificador frente a un documento que existe: se detiene sin borrar", /existe/.test(msg) && sigue, msg);
+  let sigue = null; await env.withSecurityRulesDisabled(async c => { sigue = (await c.firestore().doc("turnos/dueno/alertas/real").get()).exists });
+  t("verificador frente a un documento que existe: se detiene sin borrar", /existe/.test(msg) && sigue === true, msg + " · sigue=" + sigue);
   await env.cleanup();
 }
 const n = R.reduce((a, b) => a + b, 0); console.log(`\n${n}/${R.length} pruebas pasaron (matriz app × reglas)`);
