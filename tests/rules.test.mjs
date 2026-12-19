@@ -231,7 +231,7 @@ await ok("lote de 15 movimientos (30 escrituras) dentro del límite de las regla
   await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (let i = 0; i < 15; i++) { await setDoc(doc(f, "turnos/viejo3/gastos/q" + i), { valor: 1 }); await setDoc(doc(f, "archivo/viejo3/gastos/q" + i), { valor: 1 }) } });
   const b = writeBatch(dueno); for (let i = 0; i < 15; i++) { b.set(doc(dueno, "turnos/nuevo3/gastos/q" + i), { valor: 1 }); b.delete(doc(dueno, "turnos/viejo3/gastos/q" + i)) } await b.commit() })());
 await no("la cuenta nueva (sin aprobar) no puede aprobarse a sí misma", updateDoc(doc(db("nuevo3"), "turnos/nuevo3"), { aprobado: true }));
-await no("la cuenta nueva no puede mover documentos de la vieja", (async () => { const b = writeBatch(db("nuevo3")); b.set(doc(db("nuevo3"), "turnos/nuevo3/entregas/z2"), { valor: 10000 }); b.delete(doc(db("nuevo3"), "turnos/viejo3/entregas/z2")); await b.commit() })());
+await no("la cuenta nueva no puede mover documentos de la vieja", (async () => { const n3 = db("nuevo3"); const b = writeBatch(n3); b.set(doc(n3, "turnos/nuevo3/entregas/z2"), { valor: 10000 }); b.delete(doc(n3, "turnos/viejo3/entregas/z2")); await b.commit() })());
 await ok("cierre en una gravación: nueva aprobada + vieja de baja", (async () => { const b = writeBatch(dueno); b.set(doc(dueno, "turnos/nuevo3"), { aprobado: true, conv: null }, { merge: true }); b.set(doc(dueno, "turnos/viejo3"), { baja: true, fusionado: "nuevo3", trasPara: null }, { merge: true }); await b.commit() })());
 
 G("Compatibilidad: lo que hace el app v230 con las reglas nuevas");
