@@ -1,0 +1,166 @@
+rules_version = '2';
+// Caja de Entregas · Tu Delivery · reglas v231
+// Principio: el delivery solo escribe lo suyo y nunca toca su cuenta; nadie borra un movimiento financiero
+// desde la app: se anula (queda el original) o, en un traspaso de cuenta, se archiva antes de mover.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner() { return signedIn() && request.auth.token.email == 'tudeliveryd@gmail.com' && request.auth.token.email_verified == true; }
+    function rolesDoc() { return /databases/$(database)/documents/config/roles; }
+    function isSocio() { return signedIn() && exists(rolesDoc()) && request.auth.uid in get(rolesDoc()).data.get('socios', []); }
+    function isAdmin() { return isOwner() || isSocio(); }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    // Fecha de Paraguay (UTC-3) como texto AAAA-MM-DD, para comparar con el campo "dia"
+    function dstr(t) {
+      return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month()) + '-' + (t.day() < 10 ? '0' : '') + string(t.day());
+    }
+    function pyNow() { return request.time - duration.value(3, 'h'); }
+    // El delivery solo carga días recientes (la app permite hoy y ayer; 3 días de margen para lo guardado sin señal)
+    function diaReciente(d) {
+      return d is string && d <= dstr(pyNow() + duration.value(1, 'd')) && d >= dstr(pyNow() - duration.value(3, 'd'));
+    }
+    // Día liquidado por el dueño (y no anulado con "Deshacer"): el delivery ya no puede agregar nada
+    function liqPath(uid, d) { return /databases/$(database)/documents/liq/$(uid)/dias/$(d); }
+    function liquidado(uid, d) { return exists(liqPath(uid, d)) && get(liqPath(uid, d)).data.get('anulado', false) != true; }
+    // Campos del perfil que solo cambia el dueño (la comisión "pct" entre ellos)
+    function camposDueno() { return ['aprobado', 'baja', 'aux', 'sinApp', 'fusionado', 'pct', 'aprobadoEm', 'horario', 'extras']; }
+    function approved(uid) {
+      let p = get(/databases/$(database)/documents/turnos/$(uid)).data;
+      return p.get('aprobado', false) == true && p.get('baja', false) != true;
+    }
+    // Traspaso: una cuenta sin app (sinApp) pasa a la cuenta nueva del delivery. Solo entonces se borra lo vivo
+    // de la cuenta vieja, y SOLO si ese documento ya está guardado en archivo/<cuenta>/<colección>/<id>.
+    function enTraspaso(uid) { return get(/databases/$(database)/documents/turnos/$(uid)).data.get('sinApp', false) == true; }
+    function archivado(uid, col, id) { return exists(/databases/$(database)/documents/archivo/$(uid)/$(col)/$(id)); }
+    function borrarTraspaso(uid, col, id) { return isAdmin() && enTraspaso(uid) && archivado(uid, col, id); }
+    // Lo que un delivery puede guardar en una entrega: valor no negativo, nunca "cliente fijo" (sin comisión)
+    // y un anotado SIEMPRE "por confirmar" (conf = pend); solo el dueño o un socio lo confirma.
+    function entregaDelivery(d) {
+      return d.get('valor', 0) is number && d.get('valor', 0) >= 0
+        && d.get('metodo', '') != 'fijo'
+        && d.get('conf', 'pend') == 'pend'
+        && (d.get('metodo', '') != 'anotado' || d.get('estado', '') == 'camino' || d.get('conf', '') == 'pend');
+    }
+
+    // ---------- Configuración (comisiones, clientes fijos, QR de la empresa…) ----------
+    match /config/roles { allow read: if signedIn(); allow write: if isOwner(); }
+    // (v231: un socio ya no puede reescribir config/roles por esta regla; antes sí podía nombrar socios)
+    match /config/{doc} { allow read: if isAdmin(); allow write: if isAdmin() && doc != 'roles'; }
+
+    // ---------- Perfil de cada delivery ----------
+    match /turnos/{uid} {
+      allow read: if isAdmin() || isMe(uid);
+      allow create: if isAdmin() || (isMe(uid) && request.resource.data.get('aprobado', false) == false && request.resource.data.get('baja', false) == false);
+      allow update: if isAdmin() || (isMe(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDueno()));
+      allow delete: if isOwner();
+
+      // notas personales: solo el propio usuario
+      match /privado/{id} { allow read, write: if isMe(uid) && (isAdmin() || approved(uid)); }
+
+      // Entregas (efectivo, transferencia, anotado, pedido pago, cliente fijo, en camino).
+      // Una entrega terminada no se borra: se anula (anulada = true). Solo se borra un pedido "en camino".
+      match /entregas/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create: if isAdmin() || (isMe(uid) && approved(uid) && entregaDelivery(request.resource.data)
+                          && diaReciente(request.resource.data.get('dia', '')) && !liquidado(uid, request.resource.data.get('dia', '')));
+        allow update: if isAdmin() || (isMe(uid) && approved(uid) && resource.data.get('estado', '') == 'camino' && entregaDelivery(request.resource.data)
+                          && diaReciente(request.resource.data.get('dia', '')) && !liquidado(uid, request.resource.data.get('dia', '')));
+        allow delete: if ((isAdmin() || (isMe(uid) && approved(uid))) && resource.data.get('estado', '') == 'camino')
+                      || borrarTraspaso(uid, 'entregas', id);
+      }
+      // Registro de cambios (auditoría de entregas): se agrega firmado; nadie lo edita ni lo borra (salvo traspaso archivado)
+      match /log/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create: if isAdmin() || (isMe(uid) && approved(uid) && request.resource.data.get('por', '') == request.auth.uid);
+        allow update: if false;
+        allow delete: if borrarTraspaso(uid, 'log', id);
+      }
+      // Pedidos de cambio: el delivery los pide; solo el dueño o un socio los aprueba o rechaza
+      match /cambios/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create: if isAdmin() || (isMe(uid) && approved(uid) && request.resource.data.get('estado', '') == 'pendiente');
+        allow update: if isAdmin() || (isMe(uid) && approved(uid) && resource.data.get('estado', '') == 'pendiente' && request.resource.data.get('estado', '') == 'pendiente');
+        allow delete: if borrarTraspaso(uid, 'cambios', id);
+      }
+      // Solicitudes (pago por QR, uniforme, mochila, certificado…): el delivery no aprueba ni cambia el monto.
+      // Puede cancelar (borrar) solo una pendiente: todavía no movió dinero.
+      match /solicitudes/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create: if isAdmin() || (isMe(uid) && approved(uid) && request.resource.data.get('estado', '') == 'pendiente');
+        allow update: if isAdmin() || (isMe(uid) && approved(uid) && resource.data.get('estado', '') == 'pendiente'
+                          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['estado', 'monto', 'tipo', 'respuesta', 'porDueno']));
+        allow delete: if isMe(uid) && resource.data.get('estado', '') == 'pendiente';
+      }
+      // Ocurrencias: el delivery las registra y las ve; solo el dueño cambia la situación y responde
+      match /ocur/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create: if isAdmin() || (isMe(uid) && approved(uid) && request.resource.data.get('estado', '') == 'abierta');
+        allow update: if isAdmin() || (isMe(uid) && approved(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['estado', 'hist', 'resp', 'respNome', 'resueltaEm']));
+        allow delete: if isAdmin();
+      }
+      // Caja del día (apertura y cierre): del propio delivery; "borrar caja de hoy" sigue funcionando
+      match /caja/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create, update: if isAdmin() || (isMe(uid) && approved(uid));
+        allow delete: if isAdmin() || (isMe(uid) && approved(uid));
+      }
+      // Gastos propios del delivery (nafta, almuerzo): no forman parte de la cuenta con la empresa
+      match /gastos/{id} {
+        allow read: if isAdmin() || isMe(uid);
+        allow create, update: if isAdmin() || (isMe(uid) && approved(uid));
+        allow delete: if isAdmin() || (isMe(uid) && approved(uid));
+      }
+      // Transferencias por cobrar, chat, foto y demás datos de trabajo del propio delivery (sin cambios)
+      match /{sub}/{id} {
+        allow read: if sub != 'privado' && (isAdmin() || isMe(uid));
+        allow write: if !(sub in ['privado', 'entregas', 'log', 'cambios', 'solicitudes', 'ocur', 'caja', 'gastos'])
+                     && (isAdmin() || (isMe(uid) && approved(uid)));
+      }
+    }
+
+    // ---------- Cuenta de cada delivery: el delivery solo LEE lo suyo; nunca escribe ----------
+    match /liq/{uid} { allow read: if isAdmin() || isMe(uid); allow write: if isAdmin(); }
+    // Días liquidados. "Deshacer" los marca anulado = true (el original queda en el historial). No se borran.
+    match /liq/{uid}/dias/{d} {
+      allow read: if isAdmin() || isMe(uid);
+      allow create, update: if isAdmin();
+      allow delete: if borrarTraspaso(uid, 'liq_dias', d);
+    }
+    // Pagos parciales, deudas/préstamos, pagos por QR y descuentos de cliente fijo. "Quitar" los anula. No se borran.
+    match /liq/{uid}/movs/{id} {
+      allow read: if isAdmin() || isMe(uid);
+      allow create, update: if isAdmin();
+      allow delete: if borrarTraspaso(uid, 'liq_movs', id);
+    }
+    // Historial financiero: solo se agrega, firmado por quien lo hace. Nadie lo edita ni lo borra.
+    match /liq/{uid}/hist/{id} {
+      allow read: if isAdmin() || isMe(uid);
+      allow create: if isAdmin() && request.resource.data.get('tipo', null) is string && request.resource.data.get('em', null) is number
+                    && (request.resource.data.get('por', '') == request.auth.uid || request.resource.data.get('trasPor', '') == request.auth.uid);
+      allow update, delete: if false;
+    }
+    // Premios y demás datos de la cuenta que maneja el dueño (sin cambios)
+    match /liq/{uid}/{sub}/{id} {
+      allow read: if isAdmin() || isMe(uid);
+      allow write: if isAdmin() && !(sub in ['dias', 'movs', 'hist']);
+    }
+
+    // ---------- Archivo de traspasos: copia permanente de la cuenta vieja ----------
+    match /archivo/{uid}/{col}/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Ranking: las cantidades y los puntos los calcula solo la app del dueño a partir de las entregas reales.
+    // El delivery solo puede cambiar su nombre, su foto y sus mensajes de radio.
+    match /ranking/{uid} {
+      allow read: if isAdmin() || (signedIn() && approved(request.auth.uid));
+      allow write: if isAdmin();
+      allow create: if isMe(uid) && approved(uid) && request.resource.data.keys().hasOnly(['nome', 'foto', 'radio']);
+      allow update: if isMe(uid) && approved(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'foto', 'radio']);
+    }
+    // Gastos de la empresa, clientes fijos de la empresa, publicidad: solo dueño y socios
+    match /empresa/{rest=**} { allow read, write: if isAdmin(); }
+  }
+}

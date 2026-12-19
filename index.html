@@ -1486,7 +1486,8 @@ async function addGasto(d,u){if(db){await (d.tipo==="personal"?privCol(S.me):gas
 async function delGasto(key){const it=S.gastos.get(key)||S.priv.get(key)||S.oldG.get(key);if(!it)return;if(db){await (it.priv?privCol(it._u):gasCol(it._u)).doc(it._id).delete()}else{const a=lsGet(LSG,{});delete a[it._id];lsSet(LSG,a);loadLocal()}}
 const egCol=()=>db.collection("empresa/datos/gastos");
 async function addEGasto(d){if(db){await egCol().doc(uid()).set(d)}else{const a=lsGet(LSE,{});a[uid()]=d;lsSet(LSE,a);loadLocal()}}
-async function delEGasto(id){if(db){await egCol().doc(id).delete()}else{const a=lsGet(LSE,{});delete a[id];lsSet(LSE,a);loadLocal()}}
+/* v233: un gasto de la empresa no se borra: queda anulado con quién y cuándo (sale de los totales, el registro queda) */
+async function delEGasto(id){if(db){await egCol().doc(id).set({anulado:true,anulMotivo:"Anulado por "+(personName(S.me)||"administrador"),anulPor:S.me||"",anulEm:Date.now()},{merge:true})}else{const a=lsGet(LSE,{});delete a[id];lsSet(LSE,a);loadLocal()}}
 async function saveCfg(c){S.cfg=c;lsSet(LSC,c);if(cfgRef){await cfgRef.set(c);cfgOk=true;pctSync()}render(true)}
 /* el % de cada uno se copia a su ficha (turnos/<uid>.pct) para que el delivery vea en su celular la comisión correcta */
 var cfgOk=false;
@@ -1511,7 +1512,7 @@ async function unPago(u,dia){const prev=S.pagos.get(u+"|"+dia);if(prev)await his
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{checkAutoInicio();heartbeat(true)}catch(e){}},800);const el=document.getElementById("clock");if(el&&!document.hidden){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}});
 window.addEventListener("scroll",()=>{document.body.classList.toggle("compact",window.scrollY>40)},{passive:true});
 /* aviso de versión nueva: compara con version.txt publicado junto con la app */
-const APPV="232";
+const APPV="233";
 function checkVersion(){try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=(v||"").trim();if(!v||v===APPV)return;
   if(document.getElementById("upd-banner"))return;const b=document.createElement("div");b.id="upd-banner";b.className="net-banner upd";
   b.innerHTML=`✨ Hay una versión nueva de la app. <button type="button" class="linkbtn" style="color:#fff">Actualizar ahora</button>`;
@@ -1677,7 +1678,7 @@ async function loadMonth(from,to){if(oldLoaded.has(from)||!db)return;oldLoaded.a
   for(const u of us){try{const q=await colFor(u).where("dia",">=",from).where("dia","<=",to).get();for(const d of q.docs){const x=d.data();if(x.anulada)S.anul.set(u+"|"+d.id,{...x,_u:u,_id:d.id});else S.old.set(u+"|"+d.id,{...x,_u:u,_id:d.id})}
     const g=await gasCol(u).where("dia",">=",from).where("dia","<=",to).get();for(const d of g.docs)S.oldG.set(u+"|"+d.id,{...d.data(),_u:u,_id:d.id});
     if(u===S.me){const pv=await privCol(u).where("dia",">=",from).where("dia","<=",to).get();for(const d of pv.docs)S.oldG.set(u+"|p:"+d.id,{...d.data(),_u:u,_id:d.id,priv:true})}}catch(e){}}
-  if(S.owner){try{const q=await egCol().where("dia",">=",from).where("dia","<=",to).get();for(const d of q.docs)S.oldE.set(d.id,{...d.data(),_id:d.id})}catch(e){}}
+  if(S.owner){try{const q=await egCol().where("dia",">=",from).where("dia","<=",to).get();for(const d of q.docs)if(!d.data().anulado)S.oldE.set(d.id,{...d.data(),_id:d.id})}catch(e){}}
   render(true)}
 function logout(){closeSheet();if(auth)auth.signOut().then(()=>location.reload());else location.reload()}
 function blockScreen(title,txt){
@@ -1911,7 +1912,7 @@ function startData(me){setTimeout(()=>{try{subNotas()}catch(e){}},400);
   if(S.owner){cfgRef=db.doc("config/geral");
     cfgRef.onSnapshot(s=>{if(s.exists){const d=s.data();S.cfg={pct:d.pct||30,por:d.por||{}};lsSet(LSC,S.cfg)}cfgOk=true;pctSync();render(true)},()=>{})}
   subscribeUser(me);
-  if(S.owner)egCol().where("dia",">=",addDays(today(),-WINDOW)).limit(1000).onSnapshot(snap=>{S.egastos=new Map(snap.docs.map(d=>[d.id,{...d.data(),_id:d.id}]));render()},()=>{});
+  if(S.owner)egCol().where("dia",">=",addDays(today(),-WINDOW)).limit(1000).onSnapshot(snap=>{S.egastos=new Map(snap.docs.filter(d=>!d.data().anulado).map(d=>[d.id,{...d.data(),_id:d.id}]));render()},()=>{});
   db.collection("ranking").limit(200).onSnapshot(snap=>{if(!S.owner)setTimeout(()=>syncRank(S.me),50);rank.clear();msgDia=null;metaDia=0;const hadG=chatG.length;chatG=[];for(const d of snap.docs){if(d.id==="_mensaje"){msgDia=d.data();continue}if(d.id==="_meta"){metaDia=Number(d.data().n)||0;continue}if(d.id==="_puntos"){ptsCfg=d.data();continue}if(d.id==="_clientes"){clisF=Array.isArray(d.data().list)?d.data().list:[];if(document.getElementById("cf-list"))drawClientesF();continue}if(d.id==="_chat"){chatG=(d.data().msgs||[]);continue}if(d.id==="_qrEmp"){QREMP=d.data();continue}if(d.id==="_cumples"){cumpleL=Array.isArray(d.data().list)?d.data().list:[];continue}rank.set(d.id,d.data())}if(!snap.docs.some(d=>d.id==="_puntos"))ptsCfg=null;render();{const sig=JSON.stringify(msgDia)+"|"+metaDia+"|"+JSON.stringify(cumpleL)+"|"+JSON.stringify(destacados());if(S.tab==="dia"&&sig!==window.__msgSig){window.__msgSig=sig;render(true)}}if(chatG.length!==hadG){chatNotify();render()}if(S.tab==="rank")render(true);radioCheck();cumpleAviso();destacadoAviso()},()=>{});
   if(S.owner){let first=true;db.collection("turnos").limit(200).onSnapshot(snap=>{const chg=(!first&&typeof snap.docChanges==="function")?new Set(snap.docChanges().map(c=>c.doc.id)):null;for(const d of snap.docs){const prev=S.people.get(d.id),nd=d.data();
     if(!first&&d.id!==S.me&&nd.cierre&&nd.cierre.dia===today()&&!(prev&&prev.cierre&&prev.cierre.em===nd.cierre.em))toast("🏁 "+(nd.nome||"Un delivery")+" cerró su día");
@@ -4389,7 +4390,7 @@ async function rangeData(from,to,say){say=say||(()=>{});const ids=[...new Set([S
     try{const sn=await db.collection("turnos/"+u+"/caja").where("dia",">=",from).where("dia","<=",to).limit(400).get();for(const d of sn.docs){const x=d.data();if(x.dia>=from&&x.dia<=to)caj.push({...x,_u:u})}}catch(e){}
     try{const sn=await db.collection("liq/"+u+"/dias").where("dia",">=",from).where("dia","<=",to).limit(400).get();for(const d of sn.docs)if(!d.data().anulado)liq[u+"|"+d.data().dia]=d.data()}catch(e){}
     say("Juntando datos… "+esc((personName(u)||"").split(" ")[0]))}
-  let eg=[];try{const sn=await egCol().where("dia",">=",from).where("dia","<=",to).limit(3000).get();eg=sn.docs.map(d=>d.data()).filter(x=>x.dia>=from&&x.dia<=to)}catch(e){eg=egRange(from,to)}
+  let eg=[];try{const sn=await egCol().where("dia",">=",from).where("dia","<=",to).limit(3000).get();eg=sn.docs.map(d=>d.data()).filter(x=>x.dia>=from&&x.dia<=to&&!x.anulado)}catch(e){eg=egRange(from,to)}
   const fin=ent.filter(([,d])=>!isCamino(d)&&!d.anulada).sort((a,b)=>(a[1].dia+String(a[1].criadoEm||0).padStart(15,"0"))<(b[1].dia+String(b[1].criadoEm||0).padStart(15,"0"))?-1:1);
   /* si el período es un mes entero, queda guardado su resumen para el informe anual */
   try{const a=from.slice(0,7);if(a===to.slice(0,7)&&from.endsWith("-01")&&to===mesRange(a).to)mesResGuardar(a,fin,eg)}catch(e){}
@@ -5087,7 +5088,7 @@ document.addEventListener("click",async e=>{
   else if(t.hasAttribute("data-opengasto")){if(S.mode==="db"&&!S.owner&&S.canWrite===false){noPerm();return}{const r=lockReason(S.dia);if(r){lockedMsg(r);return}}if(G.emp||!GT[G.tipo]){G.emp=false;G.tipo="gasolina"}openGasto()}
   else if(t.hasAttribute("data-openegasto")){if(!G.emp||!EGT[G.tipo]){G.emp=true;G.tipo="premio"}openGasto()}
   else if(t.dataset.egdel){const k="e"+t.dataset.egdel;if(gDelArm!==k){gDelArm=k;render();setTimeout(()=>{if(gDelArm===k){gDelArm=null;render()}},3000);return}
-    gDelArm=null;try{await delEGasto(t.dataset.egdel);toast("Gasto eliminado")}catch(err){toast("No se eliminó.")}}
+    gDelArm=null;try{await delEGasto(t.dataset.egdel);toast("Gasto anulado · el registro queda guardado")}catch(err){toast("No se anuló.")}}
   else if(t.dataset.edit)openEdit(t.dataset.edit);
   else if(t.dataset.pay){const[u,dia]=t.dataset.pay.split("|");doPay(u,dia)}
   else if(t.hasAttribute("data-cerrar"))openCierre();
