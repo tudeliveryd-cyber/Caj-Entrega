@@ -1398,6 +1398,7 @@ html[data-letra="g"] body{zoom:1.12}html[data-letra="xg"] body{zoom:1.25}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="liquidacion.js"></script>
 <!-- v232 · Firebase App Check: solo se carga si firebase-config.js tiene APPCHECK_SITE_KEY (hoy está vacío = apagado) -->
 <script>if(window.APPCHECK_SITE_KEY)document.write('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"><\/script>')</script>
 <script>
@@ -1765,7 +1766,10 @@ function startDemo(modo){
     onSnapshot(cb){const l={run:()=>cb(snapDoc(path))};docsL.push(l);setTimeout(l.run,0);return()=>{}},
     collection(c){return query(path+"/"+c,[])}}}
   const fs={collection:p=>query(p,[]),doc:docRef,settings(){},enablePersistence(){return Promise.resolve()},
-    batch(){const ops=[];return{set(r,d,o){ops.push(()=>r.set(d,o))},delete(r){ops.push(()=>r.delete())},update(r,d){ops.push(()=>r.update(d))},commit(){return Promise.all(ops.map(f=>f())).then(()=>{})}}}};
+    batch(){const ops=[];return{set(r,d,o){ops.push(()=>r.set(d,o))},delete(r){ops.push(()=>r.delete())},update(r,d){ops.push(()=>r.update(d))},commit(){return Promise.all(ops.map(f=>f())).then(()=>{})}}},
+    /* transacción en memoria (sin competencia real: eso se prueba en el emulador de Firebase) */
+    runTransaction(fn){const ops=[];const tx={get:r=>r.get(),set(r,d,o){ops.push(()=>r.set(d,o));return tx},update(r,d){ops.push(()=>r.update(d));return tx},delete(r){ops.push(()=>r.delete());return tx}};
+      return Promise.resolve(fn(tx)).then(res=>Promise.all(ops.map(f=>f())).then(()=>res))}};
   const me="demo",t=today(),y=addDays(t,-1),at=(dia,h,m)=>{const d=fromKey(dia);d.setHours(h,m,0,0);return d.getTime()};
   const put=(p,d)=>store.set(p,d);
   const seedBase=()=>{
@@ -3299,7 +3303,12 @@ function openSaldarConf(u,antes){const c=cuentaDe(u);const nm=personName(u)||"el
   ${hoyD&&(c.dias.length>1||c.ms.length)?`<button type="button" class="ghost" data-saldarok="${esc(u)}|exhoy" data-sig="${esc(saldarPlan(u,"exhoy").sig)}" data-ver="${Math.round(c.saldo-hoyD.s.saldo)}">Saldar hasta ayer · hoy sigue abierto (${gs(Math.abs(c.saldo-hoyD.s.saldo))})</button>`:""}
   <button type="button" class="ghost" data-cuenta="${esc(u)}">Cancelar</button></div></div>`}
 /* una sola forma de liquidar días: guarda cada día completo y usa los pagos parciales abiertos solo por lo que faltaba (la diferencia) */
-async function liquidarDias(u,dias){let falta=0;for(const x of dias){await setPago(u,x.dia,x.full||x.s);falta+=Math.round(x.s.saldo)}return await consumirAbonos(u,falta)}
+/* v232: con conexión, la liquidación es una transacción idempotente (liquidacion.js); sin base (modo local) queda el camino anterior */
+function liqErr(e){const c=e&&e.caja;return c==="CAMBIO"?"Otro administrador ya liquidó o algo cambió. No se guardó nada: revisá la cuenta.":c==="YA"?"Esta cuenta ya fue saldada (otro administrador o un toque repetido). No se guardó nada.":(e&&(e.code==="unavailable"||e.code==="failed-precondition"||/offline/i.test(String(e.message||""))))?"Sin conexión: para liquidar hace falta internet. No se guardó nada.":"No se guardó."}
+function liqPlanDias(u,dias){return{modo:"dias",dias:dias.map(x=>({dia:x.dia,saldo:Math.round(x.s.saldo),full:{saldo:Math.round((x.full||x.s).saldo),total:(x.full||x.s).total},pagado:x.pagado==null?null:x.pagado})),
+  consumir:[...movs.values()].filter(m=>m._u===u&&m.abierto&&m.tipo==="abono").sort((a,b)=>(a.em||0)-(b.em||0)).map(m=>({id:m._id,monto:m.monto}))}}
+async function liquidarDias(u,dias){if(db&&window.CajaLiq&&(S.mode==="db"||S.mode==="demo")){const r=await CajaLiq.liquidar(db,u,liqPlanDias(u,dias),{me:S.me||"",now:Date.now()});return r.usado}
+  let falta=0;for(const x of dias){await setPago(u,x.dia,x.full||x.s);falta+=Math.round(x.s.saldo)}return await consumirAbonos(u,falta)}
 const BUSY=new Set();async function once(k,fn){if(BUSY.has(k))return;BUSY.add(k);try{return await fn()}finally{BUSY.delete(k)}}
 /* Al saldar días, los pagos parciales ya registrados cubren esos días primero (del más viejo al más nuevo).
    Así el mismo dinero no se descuenta dos veces: el día queda pagado y el pago parcial se consume. */
@@ -5011,7 +5020,7 @@ async function save(camino){
   saving=false;refreshForm();render();
 }
 async function doPay(u,dia){const list=[...S.items.entries()].filter(([,d])=>!isCamino(d)&&d._u===u&&d.dia===dia&&!isLegacy(d));const x=diaPend(u,dia,stats(list));if(!x)return;
-  await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,[x]);toast("Liquidación marcada como pagada"+(us?" · usó pagos de "+gs(us):""))}catch(e){toast("No se guardó.")}})}
+  await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,[x]);toast("Liquidación marcada como pagada"+(us?" · usó pagos de "+gs(us):""))}catch(e){toast(liqErr(e))}})}
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="dl-q"){DL.q=e.target.value;dlApply()}});
 document.addEventListener("change",async e=>{const t=e.target;if(!t)return;
   if(t.id==="rg-from"||t.id==="rg-to"){if(!RG)RG={from:today(),to:today()};const v=t.value;if(!v||v>today())return;if(t.id==="rg-from")RG.from=v;else RG.to=v;render(true);return}
@@ -5112,7 +5121,7 @@ document.addEventListener("click",async e=>{
   else if(t.dataset.unpay){const[u,dia]=t.dataset.unpay.split("|");const st=pagoOf(u,dia);
     if(st&&t.textContent==="actualizar"){doPay(u,dia)}else{try{await unPago(u,dia);toast("Marcado como pendiente")}catch(err){toast("No se guardó.")}}}
   else if(t.dataset.payall){const u=t.dataset.payall;const p=pendientes(t.dataset.from,t.dataset.to).find(x=>x.u===u);if(!p)return;
-    await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,p.ds);toast(plural(p.ds.length,"día")+" marcados como pagados"+(us?" · usó pagos de "+gs(us):""))}catch(err){toast("No se guardó.")}})}
+    await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,p.ds);toast(plural(p.ds.length,"día")+" marcados como pagados"+(us?" · usó pagos de "+gs(us):""))}catch(err){toast(liqErr(err))}})}
   else if(t.dataset.range){anotRange=Number(t.dataset.range);render(true)}
   else if(t.dataset.rrange){RKK=t.dataset.rrange;render(true)}
   else if(t.dataset.info){infoMode=t.dataset.info;render(true)}
@@ -5268,17 +5277,23 @@ layer.addEventListener("click",async e=>{
     try{await sendW(db.collection("liq/"+u+"/movs").doc(id).set({abierto:false,anulado:true,anuladoEm:Date.now(),anuladoPor:S.me||""},{merge:true}));histAdd(u,"est_"+id,{tipo:"estorno_mov",monto:m0.tipo==="abono"?m0.monto:-m0.monto,ref:id,nota:(m0.tipo==="abono"?"Pago":"Deuda")+" del "+ddmm(keyOf(new Date(m0.em)))+" anulado"});toast("Quitado · queda en el historial")}catch(err){toast("No se guardó.")}return}
   if(t.dataset.hastaayer){const u=t.dataset.hastaayer;const ant=cuentaDe(u).dias.filter(x=>x.dia<today());if(!ant.length)return;
     if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo: salda hasta el "+ddmm(addDays(today(),-1));return}
-    await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,ant);render(true);openCuenta(u);toast("Saldado hasta ayer · "+plural(ant.length,"día")+(us?" · usó pagos de "+gs(us):""))}catch(err){toast("No se guardó.")}});return}
+    await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,ant);render(true);openCuenta(u);toast("Saldado hasta ayer · "+plural(ant.length,"día")+(us?" · usó pagos de "+gs(us):""))}catch(err){toast(liqErr(err));render(true);openCuenta(u)}});return}
   if(t.dataset.diapaga){const[u,dia]=t.dataset.diapaga.split("|");const x=cuentaDe(u).dias.find(y=>y.dia===dia);if(!x)return;
     if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Tocá de nuevo para confirmar "+ddmm(dia);return}
-    await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,[x]);render(true);openCuenta(u);toast(ddmm(dia)+" saldado"+(us?" · usó pagos de "+gs(us):" · "+gs(Math.abs(x.s.saldo))))}catch(err){toast("No se guardó.")}});return}
+    await once("liq|"+u,async()=>{try{const us=await liquidarDias(u,[x]);render(true);openCuenta(u);toast(ddmm(dia)+" saldado"+(us?" · usó pagos de "+gs(us):" · "+gs(Math.abs(x.s.saldo))))}catch(err){toast(liqErr(err));render(true);openCuenta(u)}});return}
   if(t.dataset.saldar){openSaldarConf(t.dataset.saldar);return}
   if(t.dataset.saldarok){const[u,modo]=t.dataset.saldarok.split("|");if(t.disabled||BUSY.has("liq|"+u))return;
     /* v232: se recalcula en este momento; si no es exactamente lo que se mostró, no se salda y se vuelve a mostrar con el valor nuevo */
     const{c,exHoy,sig}=saldarPlan(u,modo);if(sig!==t.dataset.sig){openSaldarConf(u,Number(t.dataset.ver));return}
-    BUSY.add("liq|"+u);layer.querySelectorAll("[data-saldarok]").forEach(b=>b.disabled=true);closeSheet();try{histAdd(u,"cero_"+Date.now(),{tipo:"saldo_cero",monto:-c.saldo,nota:(c.saldo>0?"Cobrado ":c.saldo<0?"Pagado ":"")+gs(Math.abs(c.saldo))+" · "+plural(c.dias.length,"día")+" · "+plural(c.ms.length,"movimiento")+(exHoy?" · hoy sigue abierto":"")});for(const x of c.dias)await setPago(u,x.dia,x.full||x.s);
-      for(const m of c.ms){movs.delete(u+"|"+m._id);await sendW(db.collection("liq/"+u+"/movs").doc(m._id).set({abierto:false,cerradoEm:Date.now()},{merge:true}))}
-      render(true);toast(exHoy?"Saldado hasta ayer · hoy sigue abierto para "+personName(u):"Cuenta de "+personName(u)+" en cero ✅")}catch(err){toast("No se guardó.")}finally{BUSY.delete("liq|"+u)}return}
+    BUSY.add("liq|"+u);layer.querySelectorAll("[data-saldarok]").forEach(b=>b.disabled=true);closeSheet();
+    const nota=(c.saldo>0?"Cobrado ":c.saldo<0?"Pagado ":"")+gs(Math.abs(c.saldo))+" · "+plural(c.dias.length,"día")+" · "+plural(c.ms.length,"movimiento")+(exHoy?" · hoy sigue abierto":"");
+    try{if(db&&window.CajaLiq&&(S.mode==="db"||S.mode==="demo")){
+        /* v232: una sola transacción idempotente: si otro administrador saldó primero (o un segundo toque), esta se cancela sin escribir */
+        const pl=liqPlanDias(u,c.dias);await CajaLiq.liquidar(db,u,{modo:exHoy?"exhoy":"todo",dias:pl.dias,cerrar:c.ms.map(m=>({id:m._id,monto:m.monto})),saldo:c.saldo,nota},{me:S.me||"",now:Date.now()});
+      }else{histAdd(u,"cero_"+Date.now(),{tipo:"saldo_cero",monto:-c.saldo,nota});for(const x of c.dias)await setPago(u,x.dia,x.full||x.s);
+        for(const m of c.ms){movs.delete(u+"|"+m._id);await sendW(db.collection("liq/"+u+"/movs").doc(m._id).set({abierto:false,cerradoEm:Date.now()},{merge:true}))}}
+      render(true);toast(exHoy?"Saldado hasta ayer · hoy sigue abierto para "+personName(u):"Cuenta de "+personName(u)+" en cero ✅")}
+    catch(err){if(err&&err.caja==="CAMBIO")openSaldarConf(u,Number(t.dataset.ver));toast(liqErr(err))}finally{BUSY.delete("liq|"+u)}return}
   if(t.dataset.vpick){S.filter=t.dataset.vpick;closeSheet();render(true);window.scrollTo(0,0);return}
   if(t.hasAttribute("data-equipo")){openEquipo();return}
   if(t.hasAttribute("data-install")){doInstall();return}
