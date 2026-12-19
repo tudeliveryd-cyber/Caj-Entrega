@@ -111,7 +111,7 @@ with sync_playwright() as pw:
     ok("T14 Deshacer: el día vuelve y el original queda en el historial", saldo(pg) == 84900 and est and est[0]["original"]["monto"] == 27000, f"saldo {saldo(pg)} · estornos {len(est)}")
 
     # 9 · Saldar todo y entregas nuevas en el mismo día
-    cuenta(pg); click2(pg, "[data-saldar]", 800)
+    cuenta(pg); pg.click("[data-saldar]"); pg.wait_for_selector("[data-saldarok]"); pg.click('[data-saldarok$="|todo"]'); pg.wait_for_timeout(800)  # v232: confirmación con detalle
     ok("T15 Saldar todo deja la cuenta en cero", saldo(pg) == 0, f"saldo {saldo(pg)}")
     entrega(pg, "c", 0, 40000)
     ok("T16 entrega nueva hoy después de Saldar todo: cobra solo 12.000", saldo(pg) == 12000, f"saldo {saldo(pg)}")

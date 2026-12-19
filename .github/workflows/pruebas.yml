@@ -2,7 +2,7 @@
 name: Pruebas Caja de Entregas
 on:
   push:
-    branches: [auditoria-v231]
+    branches: [auditoria-v231, v232]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,3 +34,5 @@ jobs:
           sleep 1
           python tests/fase2_test.py
           python tests/traspaso_test.py
+          python tests/v232_test.py
+          python tests/v232_correcoes_test.py

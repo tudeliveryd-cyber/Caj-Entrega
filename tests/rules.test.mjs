@@ -198,6 +198,91 @@ await env.withSecurityRulesDisabled(async c => {
     (vivosViejo === 0 && vivosNuevo === docsV.length && archivados === docsV.length && histViejo === 1) ? Promise.resolve() : Promise.reject(new Error("conteo distinto")), "permitido");
 });
 
+G("Avisos de permiso (v232)");
+await ok("delivery deja un aviso de permiso", setDoc(doc(gabi, "turnos/gabi/alertas/a1"), { tipo: "permiso", em: 1, ver: "232" }));
+await no("delivery deja otro tipo de aviso", setDoc(doc(gabi, "turnos/gabi/alertas/a2"), { tipo: "otro", em: 1 }));
+await no("delivery borra su aviso", deleteDoc(doc(gabi, "turnos/gabi/alertas/a1")));
+await no("delivery edita su aviso", updateDoc(doc(gabi, "turnos/gabi/alertas/a1"), { em: 2 }));
+await no("Juan deja un aviso en la cuenta de Gabi", setDoc(doc(juan, "turnos/gabi/alertas/a3"), { tipo: "permiso", em: 1 }));
+await ok("dueño lee los avisos", getDoc(doc(dueno, "turnos/gabi/alertas/a1")));
+await no("Juan lee los avisos de Gabi", getDoc(doc(juan, "turnos/gabi/alertas/a1")));
+
+G("Transferencia retomada después de cortarse (v232)");
+await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+  await setDoc(doc(f, "turnos/viejo2"), { nome: "Ana", aprobado: true, sinApp: true });
+  for (const i of [0, 1, 2]) await setDoc(doc(f, "turnos/viejo2/entregas/w" + i), { valor: 10000, metodo: "efectivo", dia: "2026-11-02" });
+  await setDoc(doc(f, "archivo/viejo2/entregas/w0"), { valor: 10000, metodo: "efectivo", dia: "2026-11-02", _arq: { de: "turnos/viejo2/entregas/w0" } }); });
+await no("reintento que reescribe lo ya archivado es rechazado (por eso el app v232 lo saltea)", setDoc(doc(dueno, "archivo/viejo2/entregas/w0"), { valor: 10000 }));
+await ok("reintento archiva solo lo que faltaba", (async () => { const b = writeBatch(dueno); for (const i of [1, 2]) b.set(doc(dueno, "archivo/viejo2/entregas/w" + i), { valor: 10000, _arq: { de: "turnos/viejo2/entregas/w" + i } }); await b.commit() })());
+await ok("y después borra lo vivo ya archivado", (async () => { const b = writeBatch(dueno); for (const i of [0, 1, 2]) b.delete(doc(dueno, "turnos/viejo2/entregas/w" + i)); await b.commit() })());
+
+G("Traspaso v232: mover en un lote atómico (crear en la nueva + borrar de la vieja)");
+await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+  await setDoc(doc(f, "turnos/viejo3"), { nome: "Luis", aprobado: true, sinApp: true });
+  await setDoc(doc(f, "turnos/nuevo3"), { nome: "Luis", aprobado: false, conv: "viejo3" });
+  for (const i of [0, 1, 2]) await setDoc(doc(f, "turnos/viejo3/entregas/z" + i), { valor: 10000, metodo: "efectivo", dia: "2026-11-03" });
+  for (const i of [0, 1]) await setDoc(doc(f, "archivo/viejo3/entregas/z" + i), { valor: 10000, _arq: { de: "turnos/viejo3/entregas/z" + i } }); });
+await ok("dueño marca la cuenta vieja como 'en traspaso'", setDoc(doc(dueno, "turnos/viejo3"), { trasPara: "nuevo3", trasEm: 1 }, { merge: true }));
+await no("lote con un documento SIN archivar es rechazado entero (no crea nada en la nueva)", (async () => { const b = writeBatch(dueno); for (const i of [0, 2]) { b.set(doc(dueno, "turnos/nuevo3/entregas/z" + i), { valor: 10000 }); b.delete(doc(dueno, "turnos/viejo3/entregas/z" + i)) } await b.commit() })());
+await env.withSecurityRulesDisabled(async c => { const n = (await getDocs(collection(c.firestore(), "turnos/nuevo3/entregas"))).size;
+  await t("tras el rechazo la cuenta nueva sigue vacía (" + n + ")", n === 0 ? Promise.resolve() : Promise.reject(new Error("se creó algo")), "permitido") });
+await ok("lote con documentos archivados: se mueven (crear + borrar juntos)", (async () => { const b = writeBatch(dueno); for (const i of [0, 1]) { b.set(doc(dueno, "turnos/nuevo3/entregas/z" + i), { valor: 10000 }); b.delete(doc(dueno, "turnos/viejo3/entregas/z" + i)) } await b.commit() })());
+await ok("lote de 15 movimientos (30 escrituras) dentro del límite de las reglas", (async () => {
+  await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (let i = 0; i < 15; i++) { await setDoc(doc(f, "turnos/viejo3/gastos/q" + i), { valor: 1 }); await setDoc(doc(f, "archivo/viejo3/gastos/q" + i), { valor: 1 }) } });
+  const b = writeBatch(dueno); for (let i = 0; i < 15; i++) { b.set(doc(dueno, "turnos/nuevo3/gastos/q" + i), { valor: 1 }); b.delete(doc(dueno, "turnos/viejo3/gastos/q" + i)) } await b.commit() })());
+await no("la cuenta nueva (sin aprobar) no puede aprobarse a sí misma", updateDoc(doc(db("nuevo3"), "turnos/nuevo3"), { aprobado: true }));
+await no("la cuenta nueva no puede mover documentos de la vieja", (async () => { const n3 = db("nuevo3"); const b = writeBatch(n3); b.set(doc(n3, "turnos/nuevo3/entregas/z2"), { valor: 10000 }); b.delete(doc(n3, "turnos/viejo3/entregas/z2")); await b.commit() })());
+await ok("cierre en una gravación: nueva aprobada + vieja de baja", (async () => { const b = writeBatch(dueno); b.set(doc(dueno, "turnos/nuevo3"), { aprobado: true, conv: null }, { merge: true }); b.set(doc(dueno, "turnos/viejo3"), { baja: true, fusionado: "nuevo3", trasPara: null }, { merge: true }); await b.commit() })());
+
+G("Liquidación idempotente con concurrencia REAL (liquidacion.js del app, varias conexiones al mismo tiempo)");
+new Function(readFileSync("liquidacion.js", "utf8"))();
+const { liquidar } = globalThis.CajaLiq;
+const sembrar = async (u, abonos) => env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+  await setDoc(doc(f, "turnos/" + u), { nome: u, aprobado: true });
+  for (const [id, monto] of abonos) await setDoc(doc(f, "liq/" + u + "/movs/" + id), { tipo: "abono", monto, abierto: true, em: 1 }); });
+const contar = async u => { let r = {}; await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+  const h = (await getDocs(collection(f, "liq/" + u + "/hist"))).docs.map(d => d.data());
+  const m = (await getDocs(collection(f, "liq/" + u + "/movs"))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const d = (await getDocs(collection(f, "liq/" + u + "/dias"))).docs.map(x => x.data());
+  r = { cero: h.filter(x => x.tipo === "saldo_cero").length, liq: h.filter(x => x.tipo === "liquidacion").length, uso: h.filter(x => x.tipo === "uso_abono"), movs: m, dias: d, ops: new Set(d.map(x => x.op)).size } }); return r };
+const planDias = [{ dia: "2026-12-10", saldo: 9000, full: { saldo: 9000, total: 30000 }, pagado: null }, { dia: "2026-12-11", saldo: 6000, full: { saldo: 6000, total: 20000 }, pagado: null }];
+const exito = rs => rs.filter(r => r.status === "fulfilled").length;
+const motivos = rs => rs.filter(r => r.status === "rejected").map(r => r.reason && (r.reason.caja || r.reason.code || r.reason.message));
+const chequear = (nombre, cond, det) => t(nombre + " · " + det, cond ? Promise.resolve() : Promise.reject(new Error(det)), "permitido");
+
+await sembrar("c1", [["ab1", 5000]]);
+{ const rs = await Promise.allSettled([dueno, socio].map(db_ => liquidar(db_, "c1", { modo: "todo", dias: planDias, cerrar: [{ id: "ab1", monto: 5000 }], saldo: 10000, nota: "Cobrado 10.000" }, { me: db_ === dueno ? "dueno" : "socio1", now: Date.now() })));
+  const c = await contar("c1");
+  await chequear("dos administradores saldan la misma cuenta al mismo tiempo: solo uno lo logra", exito(rs) === 1, `éxitos ${exito(rs)} · rechazo ${motivos(rs)}`);
+  await chequear("…y el historial queda una sola vez", c.cero === 1 && c.liq === 2 && c.ops === 1, `saldo_cero ${c.cero} · liquidaciones ${c.liq} · operaciones ${c.ops}`);
+  await chequear("…y el pago se cerró una vez", c.movs.length === 1 && c.movs[0].abierto === false, JSON.stringify(c.movs.map(m => m.abierto))); }
+
+await sembrar("c2", []);
+{ const rs = await Promise.allSettled([1, 2, 3, 4, 5].map(() => liquidar(dueno, "c2", { modo: "todo", dias: planDias, cerrar: [], saldo: 15000, nota: "" }, { me: "dueno", now: Date.now() })));
+  const c = await contar("c2");
+  await chequear("5 toques simultáneos del mismo administrador: una sola liquidación", exito(rs) === 1 && c.cero === 1 && c.liq === 2, `éxitos ${exito(rs)} · saldo_cero ${c.cero} · liquidaciones ${c.liq}`); }
+
+await sembrar("c3", [["p1", 4000], ["p2", 20000]]);
+{ const plan = { modo: "dias", dias: planDias, consumir: [{ id: "p1", monto: 4000 }, { id: "p2", monto: 20000 }] };
+  const rs = await Promise.allSettled([dueno, socio, dueno].map(db_ => liquidar(db_, "c3", plan, { me: db_ === dueno ? "dueno" : "socio1", now: Date.now() })));
+  const c = await contar("c3"); const p2 = c.movs.find(m => m.id === "p2");
+  await chequear("'Pagó hasta ayer' en 3 conexiones a la vez: una sola liquidación", exito(rs) === 1 && c.liq === 2, `éxitos ${exito(rs)} · liquidaciones ${c.liq}`);
+  await chequear("…los pagos parciales se usan una sola vez (15.000 de 24.000)", c.uso.length === 2 && c.uso.reduce((a, x) => a + x.monto, 0) === 15000 && p2.abierto === true && p2.monto === 9000, `usos ${c.uso.length} · total ${c.uso.reduce((a, x) => a + x.monto, 0)} · p2 ${p2.monto}`); }
+
+await sembrar("c4", [["ab4", 3000]]);
+{ const hoyPlan = [...planDias, { dia: "2026-12-12", saldo: 1500, full: { saldo: 1500, total: 5000 }, pagado: null }];
+  const rs = await Promise.allSettled([liquidar(dueno, "c4", { modo: "todo", dias: hoyPlan, cerrar: [{ id: "ab4", monto: 3000 }], saldo: 13500 }, { me: "dueno", now: Date.now() }),
+                                       liquidar(socio, "c4", { modo: "exhoy", dias: planDias, cerrar: [{ id: "ab4", monto: 3000 }], saldo: 12000 }, { me: "socio1", now: Date.now() })]);
+  const c = await contar("c4");
+  await chequear("'Saldar todo' y 'Saldar hasta ayer' al mismo tiempo por dos administradores: solo uno", exito(rs) === 1 && c.cero === 1, `éxitos ${exito(rs)} · saldo_cero ${c.cero}`); }
+
+await sembrar("c5", []);
+await liquidar(dueno, "c5", { modo: "dias", dias: planDias, consumir: [] }, { me: "dueno", now: Date.now() });
+{ let e = null; try { await liquidar(dueno, "c5", { modo: "dias", dias: planDias, consumir: [] }, { me: "dueno", now: Date.now() }) } catch (x) { e = x }
+  const c = await contar("c5");
+  await chequear("repetir la misma liquidación después: se rechaza (ya liquidado) y no duplica", e && e.caja === "CAMBIO" && c.liq === 2, `rechazo ${e && e.caja} · liquidaciones ${c.liq}`); }
+await no("delivery intenta liquidar su propia cuenta con la misma función", liquidar(gabi, "gabi", { modo: "dias", dias: [{ dia: "2026-12-20", saldo: 1, full: { saldo: 1, total: 1 }, pagado: null }], consumir: [] }, { me: "gabi", now: Date.now() }));
+
 G("Compatibilidad: lo que hace el app v230 con las reglas nuevas");
 await ok("v230 delivery: carga entrega (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c230"), E()));
 await ok("v230 delivery: anotado nace pendiente (igual que v231)", setDoc(doc(gabi, "turnos/gabi/entregas/c231"), E({ metodo: "anotado", conf: "pend" })));
