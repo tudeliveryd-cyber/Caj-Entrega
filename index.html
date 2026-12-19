@@ -4640,6 +4640,7 @@ async function invBorrar(docs){for(let i=0;i<docs.length;i+=400){const b=db.batc
 async function invTraspaso(a,b){const sa=S.people.get(a)||{};const nm=sa.nome||"";
   const cols=[["turnos/"+a+"/entregas","turnos/"+b+"/entregas"],["turnos/"+a+"/gastos","turnos/"+b+"/gastos"],["turnos/"+a+"/caja","turnos/"+b+"/caja"],["turnos/"+a+"/log","turnos/"+b+"/log"],["turnos/"+a+"/cambios","turnos/"+b+"/cambios"],["turnos/"+a+"/ocur","turnos/"+b+"/ocur"],["liq/"+a+"/dias","liq/"+b+"/dias"],["liq/"+a+"/movs","liq/"+b+"/movs"]];
   const viejos=[];for(const[f,t]of cols){viejos.push(...await invCopyCol(f,t))}
+  try{const hs=await db.collection("liq/"+a+"/hist").get();for(const d of hs.docs)await db.collection("liq/"+b+"/hist").doc(d.id).set({...d.data(),trasDe:a,trasPor:S.me||""})}catch(e){} /* v231: el historial financiero se copia (marcado como traspaso) y no se borra */
   const keep={};for(const k of["tel","pct","horario","genero","auxNombres"])if(sa[k]!==undefined)keep[k]=sa[k];
   await db.doc("turnos/"+b).set({...keep,nome:nm,aux:!!sa.aux,...(sa.aux?{auxHoy:{dia:today(),nome:nm,em:Date.now()}}:{}),aprobado:true,aprobadoEm:Date.now(),baja:false,conv:null,invCode:null},{merge:true});
   try{const r=await db.doc("ranking/"+a).get();if(r.exists){const x=r.data();await db.doc("ranking/"+b).set({nome:nm,...(x.foto?{foto:x.foto}:{})},{merge:true});await db.doc("ranking/"+a).delete()}}catch(e){}
