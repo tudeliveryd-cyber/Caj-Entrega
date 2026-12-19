@@ -1,6 +1,6 @@
 // Pruebas de las reglas de Firestore (v231): acceso permitido y NO permitido para cada colección.
 // Corren SOLO en el emulador (proyecto demo-caja, datos ficticios), nunca en el proyecto real.
-//   npx firebase emulators:exec --only firestore --project demo-caja --config tests/firebase.json "node tests/rules.test.mjs"
+//   cp tests/firebase.json firebase.json && npx firebase emulators:exec --only firestore --project demo-caja "node tests/rules.test.mjs"
 import { readFileSync, writeFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, collection, writeBatch } from "firebase/firestore";
