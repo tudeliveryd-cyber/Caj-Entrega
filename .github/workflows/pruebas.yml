@@ -2,7 +2,7 @@
 name: Pruebas Caja de Entregas
 on:
   push:
-    branches: [auditoria-v231, v232, v233]
+    branches: [auditoria-v231, v232, v233, hotfix-v234]
   workflow_dispatch:
 permissions:
   contents: read
