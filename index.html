@@ -1513,7 +1513,7 @@ async function unPago(u,dia){const prev=S.pagos.get(u+"|"+dia);if(prev)await his
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>{try{checkAutoInicio();heartbeat(true)}catch(e){}},800);const el=document.getElementById("clock");if(el&&!document.hidden){const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())}});
 window.addEventListener("scroll",()=>{document.body.classList.toggle("compact",window.scrollY>40)},{passive:true});
 /* aviso de versión nueva: compara con version.txt publicado junto con la app */
-const APPV="233";
+const APPV="234";
 function checkVersion(){try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(v=>{v=(v||"").trim();if(!v||v===APPV)return;
   if(document.getElementById("upd-banner"))return;const b=document.createElement("div");b.id="upd-banner";b.className="net-banner upd";
   b.innerHTML=`✨ Hay una versión nueva de la app. <button type="button" class="linkbtn" style="color:#fff">Actualizar ahora</button>`;
@@ -1754,7 +1754,7 @@ function startDemo(modo){
   const notify=()=>setTimeout(()=>{cols.forEach(l=>l.run());docsL.forEach(l=>l.run())},0);
   function query(path,filters){
     const run=()=>[...store.entries()].filter(([k])=>parent(k)===path).filter(([,d])=>filters.every(([f,op,v])=>{const x=d[f];
-      return op==="=="?x===v:op===">="?x>=v:op==="<="?x<=v:op===">"?x>v:op==="<"?x<v:op==="!="?x!==v:true})).map(([k])=>snapDoc(k));
+      return op==="=="?x===v:op===">="?x>=v:op==="<="?x<=v:op===">"?x>v:op==="<"?x<v:op==="!="?x!==v:op==="in"?(Array.isArray(v)&&v.includes(x)):true})).map(([k])=>snapDoc(k));
     const snap=()=>{const docs=run();return{docs,size:docs.length,empty:!docs.length,metadata:{hasPendingWrites:false,fromCache:false}}};
     return{where(f,op,v){return query(path,[...filters,[f,op,v]])},limit(){return this},orderBy(){return this},
       get(){return Promise.resolve(snap())},
@@ -1983,19 +1983,23 @@ function pagoOf(u,dia){const p=S.pagos.get(u+"|"+dia);if(p)return p;const o=OLDA
    120 días anteriores a la ventana, y los días que siguen pendientes vuelven a contar en el saldo, en Saldar todo y en Pagó este día. */
 const OLDACC=new Map();const OLDDIAS=120;
 function oldHasta(){return addDays(today(),-WINDOW)}
-async function loadOldAcc(u,force){if(!db||S.mode!=="db"||!u||!(S.owner||u===S.me))return;const c=OLDACC.get(u);
+async function loadOldAcc(u,force){if(!db||S.mode!=="db"||!u||!S.owner)return;const c=OLDACC.get(u);
   if(c&&!force&&c.hasta===oldHasta()&&(c.st==="ok"||c.st==="cargando"||(c.st==="error"&&Date.now()-(c.em||0)<3e4)))return;
   const hasta=oldHasta(),desde=addDays(hasta,-OLDDIAS);OLDACC.set(u,{...(c||{}),st:"cargando",hasta});
-  try{const[e,l]=await Promise.all([colFor(u).where("dia",">=",desde).where("dia","<",hasta).limit(5000).get(),db.collection("liq/"+u+"/dias").where("dia",">=",desde).where("dia","<",hasta).limit(1000).get()]);
-    const items=new Map();for(const d of e.docs){const x=d.data();if(x.anulada||isCamino(x)||isLegacy(x)||!x.dia||x.dia>=hasta)continue;if(!items.has(x.dia))items.set(x.dia,[]);items.get(x.dia).push([0,{...x,_u:u,_id:d.id}])}
+  /* v234 · barato: primero los días liquidados (1 lectura por día); después SOLO las entregas de los días sin liquidar
+     (consultas "dia in [...]" de a 30). Antes se leían todas las entregas de 120 días en cada apertura (miles de lecturas). */
+  try{const l=await db.collection("liq/"+u+"/dias").where("dia",">=",desde).where("dia","<",hasta).limit(400).get();
     const pagos=new Map();for(const d of l.docs){const x=d.data();if(!x.anulado&&d.id<hasta)pagos.set(d.id,x)}
-    OLDACC.set(u,{st:"ok",items,pagos,desde,hasta,lleno:e.size>=5000});render(true);oldReabrir(u)}
-  catch(err){OLDACC.set(u,{st:"error",hasta,em:Date.now()});render(true);oldReabrir(u)}}
+    const cand=[];for(let d=desde;d<hasta;d=addDays(d,1))if(!pagos.has(d))cand.push(d);
+    const items=new Map();let leidas=l.size;
+    for(let k=0;k<cand.length;k+=30){const e=await colFor(u).where("dia","in",cand.slice(k,k+30)).limit(2000).get();leidas+=Math.max(1,e.size);
+      for(const d of e.docs){const x=d.data();if(x.anulada||isCamino(x)||isLegacy(x)||!x.dia||x.dia>=hasta)continue;if(!items.has(x.dia))items.set(x.dia,[]);items.get(x.dia).push([0,{...x,_u:u,_id:d.id}])}}
+    OLDACC.set(u,{st:"ok",items,pagos,desde,hasta,leidas});render(true);oldReabrir(u)}
+  catch(err){OLDACC.set(u,{st:"error",hasta,em:Date.now(),code:err&&err.code||""});render(true);oldReabrir(u)}}
+function oldDias(u){const o=OLDACC.get(u);if(!o||o.st!=="ok"||o.hasta!==oldHasta())return[];const out=[];
+  for(const[dia,l]of o.items){const x=diaPend(u,dia,stats(l));if(x)out.push({...x,viejo:true})}return out}
 var CTA_OPEN=null;function oldReabrir(u){try{if(CTA_OPEN===u&&layer.querySelector('[aria-label="Cuenta"]'))openCuenta(u)}catch(e){}}
 function oldOk(u){if(S.mode!=="db"||!db)return true;const o=OLDACC.get(u);return!!o&&o.st==="ok"&&o.hasta===oldHasta()}
-function oldDias(u){const o=OLDACC.get(u);if(!o||o.st!=="ok"||o.hasta!==oldHasta())return[];const out=[];
-  for(const[dia,l]of o.items){const x=diaPend(u,dia,stats(l));if(x)out.push({...x,viejo:true})}
-  for(const[dia]of o.pagos){if(o.items.has(dia))continue;const x=diaPend(u,dia,stats([]));if(x)out.push({...x,viejo:true})}return out}
 /* lo ya liquidado de un día, con signo (+ el delivery pagó · − la empresa le pagó). Liquidaciones viejas sin "sentido": se toma el signo actual del día */
 function pagoSigned(p,saldo){const m=Math.round(p.monto||0);return p.sentido==="recibe"?-m:p.sentido==="paga"?m:(saldo<0?-m:m)}
 /* v231: si un día ya liquidado cambia (entregas nuevas, anotado confirmado después, anulaciones), se cobra o se devuelve SOLO la diferencia */
@@ -3312,9 +3316,7 @@ function saldarPlan(u,modo){const c0=cuentaDe(u);const exHoy=modo==="exhoy";cons
   const c=exHoy?{...c0,dias:c0.dias.filter(x=>x.dia!==hoy),saldo:c0.saldo-c0.dias.filter(x=>x.dia===hoy).reduce((a,x)=>a+x.s.saldo,0)}:c0;
   const sig=JSON.stringify([modo,hoy,Math.round(c.saldo),c.dias.map(x=>[x.dia,Math.round(x.s.saldo),(x.full||x.s).total,(x.full||x.s).n]),c.ms.map(m=>[m._id,m.tipo,m.monto])]);
   return{c,exHoy,sig}}
-function openSaldarConf(u,antes){CTA_OPEN=null;if(!oldOk(u)){const o=OLDACC.get(u);const err=o&&o.st==="error"&&o.hasta===oldHasta();
-    layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Saldar todo">${sheetHead("Saldar la cuenta de "+esc(personName(u)||""))}<p class="hint ${err?"warn-line":""}" style="margin:0">${err?"No se pudieron revisar los días anteriores a "+ddmm(oldHasta())+". Sin eso no se salda, para no dejar días afuera. Probá de nuevo con internet.":"Revisando días anteriores a "+ddmm(oldHasta())+"…"}</p></div></div>`;
-    if(!err)loadOldAcc(u).then(()=>{if(oldOk(u)&&layer.querySelector('[aria-label="Saldar todo"]'))openSaldarConf(u,antes)});else loadOldAcc(u,true);return}
+function openSaldarConf(u,antes){CTA_OPEN=null;
   const c=cuentaDe(u);const nm=personName(u)||"el delivery";const hoyD=c.dias.find(x=>x.dia===today());
   const fila=(l,v,cl)=>`<div class="cta-it"><span>${l}</span><b class="num ${cl||""}">${v}</b></div>`;
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Saldar todo">${sheetHead("Saldar la cuenta de "+esc(nm))}
@@ -3328,7 +3330,7 @@ function openSaldarConf(u,antes){CTA_OPEN=null;if(!oldOk(u)){const o=OLDACC.get(
   <button type="button" class="ghost" data-cuenta="${esc(u)}">Cancelar</button></div></div>`}
 /* una sola forma de liquidar días: guarda cada día completo y usa los pagos parciales abiertos solo por lo que faltaba (la diferencia) */
 /* v232: con conexión, la liquidación es una transacción idempotente (liquidacion.js); sin base (modo local) queda el camino anterior */
-function liqErr(e){const c=e&&(e.caja||(e.code==="permission-denied"?"CAMBIO":""));return c==="CAMBIO"?"Otro administrador ya liquidó o algo cambió. No se guardó nada: revisá la cuenta.":c==="YA"?"Esta cuenta ya fue saldada (otro administrador o un toque repetido). No se guardó nada.":(e&&(e.code==="unavailable"||e.code==="failed-precondition"||/offline/i.test(String(e.message||""))))?"Sin conexión: para liquidar hace falta internet. No se guardó nada.":"No se guardó."}
+function liqErr(e){const c=e&&(e.caja||(e.code==="permission-denied"?"CAMBIO":""));return c==="CAMBIO"?"Otro administrador ya liquidó o algo cambió. No se guardó nada: revisá la cuenta.":c==="YA"?"Esta cuenta ya fue saldada (otro administrador o un toque repetido). No se guardó nada.":(e&&(e.code==="unavailable"||e.code==="failed-precondition"||/offline/i.test(String(e.message||""))))?"Sin conexión: para liquidar hace falta internet. No se guardó nada.":"No se guardó"+(e&&(e.code||e.caja)?" ("+(e.code||e.caja)+")":"")+(e&&e.code==="resource-exhausted"?": se acabó la cuota diaria del Firebase. Vuelve a funcionar cuando se renueva (cerca de las 4-5 de la mañana).":".")}
 function liqPlanDias(u,dias){return{modo:"dias",dias:dias.map(x=>({dia:x.dia,saldo:Math.round(x.s.saldo),full:{saldo:Math.round((x.full||x.s).saldo),total:(x.full||x.s).total},pagado:x.pagado==null?null:x.pagado})),
   consumir:[...movs.values()].filter(m=>m._u===u&&m.abierto&&m.tipo==="abono").sort((a,b)=>(a.em||0)-(b.em||0)).map(m=>({id:m._id,monto:m.monto}))}}
 async function liquidarDias(u,dias){if(db&&window.CajaLiq&&(S.mode==="db"||S.mode==="demo")){const r=await CajaLiq.liquidar(db,u,liqPlanDias(u,dias),{me:S.me||"",now:Date.now()});if(dias.some(x=>x.dia<oldHasta()))loadOldAcc(u,true);return r.usado}
@@ -3365,7 +3367,7 @@ function openCuenta(u){edit=null;CTA_OPEN=u;loadOldAcc(u);const c=cuentaDe(u);co
   layer.innerHTML=`<div class="scrim" data-close><div class="sheet" role="dialog" aria-label="Cuenta">${sheetHead(ro?"💰 Mi cuenta":"💰 Cuenta de "+esc(personName(u)))}
     <div class="cta-big ${c.saldo>0?"due":c.saldo<0?"cash":""}"><span>${c.saldo>0?(ro?"Tenés que pagar":"Debe a la empresa"):c.saldo<0?(ro?"La empresa te debe":"La empresa le debe"):"Cuenta al día ✅"}</span><b class="num">${gs(Math.abs(c.saldo))}</b></div>
     ${(c.deu||c.abo)?`<p class="hint cta-desglose" style="margin:0">Días ${c.sd<0?"− ":""}${gs(Math.abs(c.sd))}${c.deu?" + deudas "+gs(c.deu):""}${c.abo?" − pagos a cuenta "+gs(c.abo):""} = ${c.saldo<0?"− ":""}${gs(Math.abs(c.saldo))}${c.abo&&c.dias.length?". Los pagos a cuenta se aplican a los días al tocar Pagó este día o Saldar todo.":""}</p>`:""}
-    ${S.mode==="db"?(!oa||oa.st==="cargando"?`<p class="hint" style="margin:0">Revisando días anteriores a ${ddmm(oldHasta())}…</p>`:oa.st==="error"?`<p class="hint warn-line" style="margin:0">No se pudieron revisar los días anteriores a ${ddmm(oldHasta())}: el total puede estar incompleto. Abrí la cuenta de nuevo con internet.</p>`:c.dias.some(x=>x.viejo)?`<p class="hint warn-line" style="margin:0">Incluye días anteriores a ${ddmm(oldHasta())} que siguen sin liquidar.</p>`:""):""}${oa&&oa.lleno?`<p class="hint warn-line" style="margin:0">Hay demasiadas entregas viejas para revisar todas: pedile al desarrollador que revise esta cuenta.</p>`:""}
+    ${S.mode==="db"&&S.owner?(!oa||oa.st==="cargando"?`<p class="hint" style="margin:0">Revisando días anteriores a ${ddmm(oldHasta())}…</p>`:oa.st==="error"?`<p class="hint warn-line" style="margin:0">No se pudieron revisar los días anteriores a ${ddmm(oldHasta())}: el total puede estar incompleto. Abrí la cuenta de nuevo con internet.</p>`:c.dias.some(x=>x.viejo)?`<p class="hint warn-line" style="margin:0">Incluye días anteriores a ${ddmm(oldHasta())} que siguen sin liquidar.</p>`:""):""}
     ${isAux(u)?`<p class="hint aux-note" style="margin:0">${ro?"Sos auxiliar: el acerto se hace el mismo día, al terminar.":"Auxiliar: el acerto se hace el mismo día. Si quedan días anteriores, está atrasado."}</p>`:""}
     <div class="list">
       ${c.dias.map(x=>`<div class="cta-it ${ro?"":"cta-dia"}"><span>${ddmm(x.dia)}${x.viejo?" · <b>atrasado</b>":""} · ${x.pagado!=null?(x.s.saldo>0?"diferencia a pagar":"diferencia a devolver"):x.s.saldo>0?"debe del día":"la empresa le debe"}<small>${x.pagado!=null?"ya liquidado "+gs(Math.abs(x.pagado))+" · ":""}${plural(x.s.n,"entrega")} · total ${gs(x.s.total)}${(()=>{const q=[...new Set(allItems().filter(([,d])=>d._u===u&&d.dia===x.dia&&d.quien).map(([,d])=>d.quien))];return q.length?" · "+esc(q.join(", ")):""})()}</small></span><b class="num ${x.s.saldo>0?"c-due":"c-cash"}">${x.s.saldo>0?"":"− "}${gs(Math.abs(x.s.saldo))}</b>${ro?"":`<button type="button" class="dia-paga" data-diapaga="${esc(u)}|${esc(x.dia)}">${icSvg("checkc")} ${x.s.saldo>0?"Pagó este día":"Ya le pagué este día"}</button>`}</div>`).join("")}

@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     esperar_viejos(pg)
     ds = {x["dia"]: x for x in dias(pg)}
     ok("V02 día viejo sin liquidar vuelve a la cuenta (30 % de 100.000)", ds.get(d40, {}).get("saldo") == 30000, json.dumps(ds.get(d40)))
-    ok("V03 día viejo ya liquidado no aparece", d45 not in ds)
+    ok("V03 día viejo ya liquidado no aparece", d45 not in ds, json.dumps(ds.get(d45)) + " " + json.dumps(pg.evaluate("(()=>{const o=__T.oldacc('gabi');return [[...o.pagos.keys()],[...o.items.keys()],o.leidas]})()")))
     ok("V04 entrega anulada no cuenta", d50 not in ds)
     ok("V05 anotado descontado en día viejo (30 % de 60.000 − 20.000 = −2.000)", ds.get(d60, {}).get("saldo") == -2000, json.dumps(ds.get(d60)))
     ok("V06 más viejo que 120 días antes de la ventana no se lee", d400 not in ds)
@@ -42,6 +42,8 @@ with sync_playwright() as pw:
     cuenta(pg); esperar_viejos(pg); pg.click('[data-saldar="gabi"]'); pg.wait_for_timeout(600)
     st = pg.inner_text("#layer")
     ok("V12 Saldar todo muestra el día atrasado", pg.evaluate(f"!!document.querySelector('#layer').innerText.includes('{d60[8:10]}/{d60[5:7]}')"), st[:200])
+    lei = pg.evaluate("__T.oldacc('gabi').leidas")
+    ok("V13 v234: revisar días atrasados lee pocos documentos (solo días sin liquidar)", lei is not None and lei < 40, f"{lei} lecturas")
     b.close()
 fallas = [r for r in RES if not r[1]]
 print(f"\n{len(RES)-len(fallas)}/{len(RES)} pruebas pasaron")
