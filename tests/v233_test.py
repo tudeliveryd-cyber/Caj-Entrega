@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     desp = pg.evaluate("[...__T.S.egastos.values()].reduce((a,d)=>a+d.valor,0)")
     ok("G01 anular un gasto de la empresa no lo borra: queda con anulado, quién y cuándo", d is not None and d.get("anulado") is True and d.get("anulPor") == "demo" and d.get("valor") == 777000, json.dumps(d))
     ok("G02 el gasto anulado sale de los totales", antes - desp == 777000, f"antes {antes} · después {desp}")
-    ok("G03 versión 233", pg.evaluate("typeof APPV!=='undefined'?APPV:document.body.innerText.includes('233')") in ("233", True))
+    ok("G03 versión del app = version.txt", open("version.txt").read().strip() in pg.content() and 'const APPV="' + open("version.txt").read().strip() + '"' in open("index.html").read() and 'caja-v' + open("version.txt").read().strip() in open("sw.js").read())
     ok("G04 el verificador de reglas está cargado (diag-regras.js)", pg.evaluate("typeof CajaDiag==='object'&&typeof CajaDiag.versionReglas==='function'"))
     ok("G05 el dueño ve 'Reglas de seguridad' en Ajustes", pg.evaluate("document.documentElement.innerHTML.includes('data-cfgreglas')"))
     pg.evaluate("__T.reglas()"); pg.wait_for_timeout(300)
